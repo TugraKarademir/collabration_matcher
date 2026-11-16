@@ -172,6 +172,17 @@ h2 { font-size: 1.2rem; margin: 28px 0 12px; }
 .kilitli { background: #f8fafc; border: 1px solid var(--cizgi); border-radius: 10px; padding: 14px; margin-bottom: 18px; }
 .kilitli .yardim { display: block; margin-top: 10px; font-size: .85rem; }
 
+/* Onam açılır penceresi */
+body.onam-acik { overflow: hidden; }
+.onam-arka { position: fixed; inset: 0; z-index: 1000; background: rgba(16, 24, 40, .6); display: flex; align-items: center; justify-content: center; padding: 16px; }
+.onam-pencere { background: #fff; border-radius: 14px; width: 100%; max-width: 640px; max-height: calc(100vh - 32px); display: flex; flex-direction: column; box-shadow: 0 20px 50px rgba(0, 0, 0, .3); overflow: hidden; }
+.onam-pencere-ust { background: var(--ana); color: #fff; padding: 14px 20px; font-weight: 700; }
+.onam-pencere-metin { padding: 6px 20px; overflow-y: auto; font-size: .92rem; flex: 1; }
+.onam-pencere-metin h3 { font-size: 1rem; }
+.onam-pencere-alt { border-top: 1px solid var(--cizgi); padding: 14px 20px; background: #fafbfc; }
+.onam-pencere .onam-onay { display: flex; gap: 8px; align-items: flex-start; font-weight: 600; font-size: .92rem; }
+.onam-dugmeler { display: flex; gap: 8px; justify-content: flex-end; margin-top: 12px; flex-wrap: wrap; }
+
 .alt { border-top: 1px solid var(--cizgi); padding: 18px 0; color: var(--soluk); font-size: .85rem; background: #fff; }
 
 @media (max-width: 860px) {

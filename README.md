@@ -105,9 +105,10 @@ Taslak ──Yayınla──► Yayında (30 gün) ──► Süresi doldu ─┐
 
 ## Onam (açık rıza)
 
-- Akademisyen girişinde kullanıcı adı/şifrenin altında **tek bir onam kutusu** vardır; işaretlenmeden giriş yapılamaz.
-  Onay tarihi ve metin sürümü hocanın profiline kaydedilir (Yönetim Paneli → Hocalar listesinde “Onam” sütunu).
-- Microsoft ile girenlere onam metni ilk girişte ayrı sayfada (`/onam/`) gösterilir.
+- Hoca sisteme girdiğinde (LDAP veya Microsoft) onam metni **açılır pencere** olarak gelir. Onaylayana kadar
+  pencere kapanmaz ve hiçbir işlem (ilan oluşturma, yayınlama vb.) yapılamaz; “Onaylamıyorum” oturumu kapatır.
+- Pencere yalnızca bir kez çıkar. Onay tarihi ve metin sürümü hocanın kaydına yazılır
+  (Yönetim Paneli → Hocalar listesinde “Onam” sütunu).
 - Metin: `templates/onam_metni.html` (hukuk biriminiz düzenleyebilir). Metni değiştirdiğinizde
   `.env` içindeki `ONAM_SURUMU` değerini 1 artırın; tüm hocalardan yeniden onay alınır.
 

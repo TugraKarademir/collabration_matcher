@@ -6,7 +6,7 @@
   <title>{% block title %}{{ SITE_ADI }}{% endblock %} · {{ KURUM_ADI }}</title>
   <link rel="stylesheet" href="{% static 'css/site.css' %}">
 </head>
-<body>
+<body{% if ONAM_PENCERESI %} class="onam-acik"{% endif %}>
 <header class="ust">
   <div class="kap ust-ic">
     <a class="logo" href="{% url 'aktif_ilanlar' %}">
@@ -38,6 +38,25 @@
   {% endif %}
   {% block icerik %}{% endblock %}
 </main>
+
+{% if ONAM_PENCERESI %}
+<div class="onam-arka" role="dialog" aria-modal="true" aria-labelledby="onam-baslik">
+  <div class="onam-pencere">
+    <div class="onam-pencere-ust" id="onam-baslik">Devam etmeden önce lütfen okuyup onaylayın</div>
+    <div class="onam-pencere-metin" tabindex="0">{% include "onam_metni.html" %}</div>
+    <form method="post" action="{% url 'onam' %}" class="onam-pencere-alt">
+      {% csrf_token %}
+      <input type="hidden" name="next" value="{{ request.get_full_path }}">
+      <label class="onam-onay"><input type="checkbox" name="onam" required> {{ ONAM_ETIKETI }}</label>
+      <div class="onam-dugmeler">
+        <button class="dugme" type="submit">Onaylıyorum</button>
+        <button class="dugme dugme-ikincil" type="submit" form="onam-cikis">Onaylamıyorum, çıkış yap</button>
+      </div>
+    </form>
+    <form method="post" action="{% url 'cikis' %}" id="onam-cikis">{% csrf_token %}</form>
+  </div>
+</div>
+{% endif %}
 
 <footer class="alt">
   <div class="kap">

@@ -130,22 +130,27 @@ class OnamVeProfilTest(TestCase):
         self.hoca = User.objects.create_user("hoca", "hoca@sinop.edu.tr", "sifre12345", first_name="Ayşe", last_name="Yılmaz")
         Profil.objects.create(kullanici=self.hoca, unvan="Doç. Dr.")
 
-    def test_onamsiz_giris_yapilamaz(self):
+    def test_giristen_sonra_onam_penceresi_cikar(self):
         r = self.client.post(reverse("giris"), {"username": "hoca", "password": "sifre12345"})
-        self.assertEqual(r.status_code, 200)
-        self.assertNotIn("_auth_user_id", self.client.session)
-
-    def test_onamli_giris_kaydedilir(self):
-        r = self.client.post(reverse("giris"), {"username": "hoca", "password": "sifre12345", "onam": "on"})
-        self.assertRedirects(r, reverse("panel"))
-        self.assertTrue(Profil.objects.get(kullanici=self.hoca).onam_gecerli)
-
-    def test_onam_yoksa_panel_onam_sayfasina_yonlenir(self):
-        self.client.login(username="hoca", password="sifre12345")
+        self.assertRedirects(r, reverse("panel"), fetch_redirect_response=False)
         r = self.client.get(reverse("panel"))
-        self.assertTrue(r["Location"].startswith("/onam/"))
-        self.client.post("/onam/", {"onam": "on", "next": "/panel/"})
-        self.assertEqual(self.client.get(reverse("panel")).status_code, 200)
+        self.assertContains(r, 'class="onam-arka"')
+        self.assertContains(r, "Açık Rıza (Onam) Metni")
+
+    def test_onam_olmadan_islem_yapilamaz(self):
+        self.client.login(username="hoca", password="sifre12345")
+        r = self.client.post(reverse("ilan_yeni"), {"baslik": "x"})
+        self.assertRedirects(r, reverse("panel"), fetch_redirect_response=False)
+        self.assertFalse(Ilan.objects.exists())
+
+    def test_onam_onaylaninca_pencere_kapanir(self):
+        self.client.login(username="hoca", password="sifre12345")
+        self.client.post(reverse("onam"), {"next": "/panel/"})  # kutu işaretsiz
+        self.assertFalse(Profil.objects.get(kullanici=self.hoca).onam_gecerli)
+        r = self.client.post(reverse("onam"), {"onam": "on", "next": "/panel/"})
+        self.assertRedirects(r, "/panel/")
+        self.assertTrue(Profil.objects.get(kullanici=self.hoca).onam_gecerli)
+        self.assertNotContains(self.client.get(reverse("panel")), 'class="onam-arka"')
 
     def test_hoca_unvan_ad_eposta_degistiremez(self):
         giris(self.client, "hoca")

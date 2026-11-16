@@ -13,12 +13,6 @@
     <label for="id_password">Şifre</label>
     <input id="id_password" name="password" type="password" autocomplete="current-password" required>
 
-    <div class="onam-kutu" tabindex="0" aria-label="Onam metni">{% include "onam_metni.html" %}</div>
-    <label class="onam-onay {% if form.onam.errors %}hatali{% endif %}">
-      <input type="checkbox" name="onam" required {% if form.onam.value %}checked{% endif %}> {{ form.onam.label }}
-    </label>
-    {% for h in form.onam.errors %}<small class="hata">{{ h }}</small>{% endfor %}
-
     <input type="hidden" name="next" value="{{ next }}">
     <button class="dugme tam" type="submit">Giriş yap</button>
   </form>
@@ -26,7 +20,6 @@
   {% if OIDC_ENABLED %}
     <div class="ayrac"><span>veya</span></div>
     <a class="dugme tam ms" href="{% url 'oidc_authentication_init' %}">Microsoft (Kurumsal hesap) ile giriş yap</a>
-    <small class="yardim">Microsoft ile girişte onam metni ilk girişinizde ayrıca gösterilir.</small>
   {% endif %}
 
   {# ===== Kurumun dolduracağı alan: giriş bilgilendirmesi ve bağlantılar ===== #}

@@ -11,7 +11,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
-from .forms import IlanForm, KapatForm, OnamFormu, OnamliGirisFormu, ProfilForm
+from .forms import IlanForm, KapatForm, OnamFormu, ProfilForm
 from .models import Ilan, Profil
 
 ARAMA_ALANLARI = ["baslik", "ozet", "aranan_uzmanlik", "anahtar_kelimeler", "sahip_ad", "sahip_bolum", "hedef"]
@@ -88,43 +88,37 @@ def _profil(user):
 
 
 class GirisView(auth_views.LoginView):
-    """Kullanıcı adı + şifre + tek onam kutusu. Onay, profile tarihiyle kaydedilir."""
+    """Kullanıcı adı + şifre. Onam, girişten sonra açılır pencere olarak sorulur."""
 
     template_name = "registration/giris.html"
-    authentication_form = OnamliGirisFormu
     redirect_authenticated_user = True
-
-    def form_valid(self, form):
-        yanit = super().form_valid(form)
-        _profil(self.request.user).onam_kaydet()
-        return yanit
 
 
 @login_required
+@require_POST
 def onam(request):
-    """Microsoft ile girenler veya onam metni güncellendiğinde bir kez gösterilir."""
-    profil = _profil(request.user)
-    sonraki = request.GET.get("next") or request.POST.get("next") or ""
+    """Açılır penceredeki onam formunun gönderildiği adres."""
+    sonraki = request.POST.get("next") or ""
     if not url_has_allowed_host_and_scheme(sonraki, {request.get_host()}):
         sonraki = ""
-    if request.method == "POST":
-        form = OnamFormu(request.POST)
-        if form.is_valid():
-            profil.onam_kaydet()
-            return redirect(sonraki or "panel")
+    if OnamFormu(request.POST).is_valid():
+        _profil(request.user).onam_kaydet()
+        messages.success(request, "Teşekkürler, onayınız kaydedildi.")
     else:
-        form = OnamFormu()
-    return render(request, "registration/onam.html", {"form": form, "next": sonraki})
+        messages.error(request, "Devam etmek için onam metnini onaylamanız gerekir.")
+    return redirect(sonraki or "panel")
 
 
 def onam_gerekli(view):
-    """Giriş + geçerli onam olmadan panel sayfaları açılmaz."""
+    """Onam verilmeden sayfa açılır ama üzerinde onam penceresi görünür
+    (base.html); onam olmadan hiçbir işlem (POST) yapılamaz."""
 
     @login_required
     @wraps(view)
     def sarmalayici(request, *args, **kwargs):
-        if not _profil(request.user).onam_gecerli:
-            return redirect(f"/onam/?next={request.path}")
+        if request.method != "GET" and not _profil(request.user).onam_gecerli:
+            messages.error(request, "İşlem yapabilmek için önce onam metnini onaylayın.")
+            return redirect("panel")
         return view(request, *args, **kwargs)
 
     return sarmalayici

@@ -1,22 +1,12 @@
 from django import forms
-from django.contrib.auth.forms import AuthenticationForm
 
 from .models import Ilan, Profil
 
 ONAM_ETIKETI = "Aydınlatma ve açık rıza (onam) metnini okudum, onaylıyorum."
 
 
-class OnamliGirisFormu(AuthenticationForm):
-    """Akademisyen girişi: kullanıcı adı + şifre + tek onam kutusu."""
-
-    onam = forms.BooleanField(
-        label=ONAM_ETIKETI,
-        error_messages={"required": "Giriş yapmak için onam metnini onaylamanız gerekir."},
-    )
-
-
 class OnamFormu(forms.Form):
-    """Microsoft ile giriş veya onam metni güncellendiğinde gösterilen onay formu."""
+    """Girişten sonra açılır pencerede gösterilen onay formu."""
 
     onam = forms.BooleanField(
         label=ONAM_ETIKETI,
