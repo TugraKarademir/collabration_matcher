@@ -12,6 +12,7 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
 from .forms import IlanForm, KapatForm, OnamFormu, ProfilForm
+from .giris_siniri import SinirliGirisFormu
 from .models import Ilan, Profil
 
 ARAMA_ALANLARI = ["baslik", "ozet", "aranan_uzmanlik", "anahtar_kelimeler", "sahip_ad", "sahip_bolum", "hedef"]
@@ -92,6 +93,7 @@ class GirisView(auth_views.LoginView):
 
     template_name = "registration/giris.html"
     redirect_authenticated_user = True
+    authentication_form = SinirliGirisFormu  # hatalı deneme sınırı
 
 
 @login_required
@@ -116,9 +118,14 @@ def onam_gerekli(view):
     @login_required
     @wraps(view)
     def sarmalayici(request, *args, **kwargs):
-        if request.method != "GET" and not _profil(request.user).onam_gecerli:
+        profil = _profil(request.user)
+        if request.method != "GET" and not profil.onam_gecerli:
             messages.error(request, "İşlem yapabilmek için önce onam metnini onaylayın.")
             return redirect("panel")
+        # Unvan kurum servisinden gelmiyor: girilene kadar yalnızca profil sayfası açılır.
+        if not profil.unvan.strip() and view.__name__ != "profil_duzenle":
+            messages.info(request, "Devam etmeden önce lütfen unvanınızı seçip profilinizi kaydedin.")
+            return redirect("profil")
         return view(request, *args, **kwargs)
 
     return sarmalayici

@@ -29,6 +29,15 @@ DEBUG = env_bool("DJANGO_DEBUG", False)
 ALLOWED_HOSTS = env_list("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1")
 CSRF_TRUSTED_ORIGINS = env_list("DJANGO_CSRF_TRUSTED_ORIGINS", "")
 
+# Site bir alt yolda yayınlanıyorsa (ör. https://uzmanbul.sinop.edu.tr/ortakbul): URL_ONEKI=/ortakbul
+# nginx bu öneki silip uygulamaya iletir (deploy/nginx.conf); Django ürettiği tüm adreslere geri ekler.
+_onek = str(env("URL_ONEKI", "")).strip().strip("/")
+URL_ONEKI = f"/{_onek}" if _onek else ""
+if URL_ONEKI:
+    FORCE_SCRIPT_NAME = URL_ONEKI
+    SESSION_COOKIE_PATH = URL_ONEKI
+    CSRF_COOKIE_PATH = URL_ONEKI
+
 # --- Uygulamaya özel ayarlar ---
 SITE_ADI = env("SITE_ADI", "Akademik İşbirliği - Uzman Bul")
 KURUM_ADI = env("KURUM_ADI", "Üniversitemiz")
@@ -50,6 +59,15 @@ LDAP_ATTR_UNVAN = env("LDAP_ATTR_UNVAN", "title")
 LDAP_ATTR_FAKULTE = env("LDAP_ATTR_FAKULTE", "company")
 LDAP_ATTR_BOLUM = env("LDAP_ATTR_BOLUM", "department")
 OIDC_ENABLED = env_bool("OIDC_ENABLED", False)
+
+# Kurum kimlik doğrulama servisi (AuthAPI: /dualauth + /exists)
+AUTHAPI_ENABLED = env_bool("AUTHAPI_ENABLED", False)
+AUTHAPI_URL = env("AUTHAPI_URL", "https://api.sinop.edu.tr:7000/AuthAPI/auth")
+# Giriş izni verilen userType değerleri (virgülle). Boşsa kimse AuthAPI ile giremez;
+# reddedilen girişlerde gelen userType günlüğe yazılır.
+AUTHAPI_IZINLI_KULLANICI_TURLERI = env_list("AUTHAPI_IZINLI_KULLANICI_TURLERI", "")
+AUTHAPI_ZAMAN_ASIMI = int(env("AUTHAPI_ZAMAN_ASIMI", "10"))
+AUTHAPI_SSL_DOGRULA = env_bool("AUTHAPI_SSL_DOGRULA", True)
 
 INSTALLED_APPS = [
     "ilanlar.apps.YonetimAdminConfig",  # özel yönetim paneli
@@ -162,6 +180,9 @@ if LDAP_ENABLED:
         }
     AUTHENTICATION_BACKENDS.insert(0, "ilanlar.auth.KurumLDAPBackend")
 
+if AUTHAPI_ENABLED:
+    AUTHENTICATION_BACKENDS.insert(0, "ilanlar.auth.KurumAPIBackend")
+
 if OIDC_ENABLED:
     INSTALLED_APPS.append("mozilla_django_oidc")
     _tenant = env("OIDC_TENANT_ID")
@@ -174,6 +195,18 @@ if OIDC_ENABLED:
     OIDC_OP_USER_ENDPOINT = "https://graph.microsoft.com/oidc/userinfo"
     OIDC_OP_JWKS_ENDPOINT = f"https://login.microsoftonline.com/{_tenant}/discovery/v2.0/keys"
     AUTHENTICATION_BACKENDS.insert(0, "ilanlar.auth.KurumOIDCBackend")
+
+# Giriş deneme sınırı (ilanlar/giris_siniri.py). Sayaçlar önbellekte; sunucuda PostgreSQL tablosu
+# kullanılır ki tüm gunicorn işçileri aynı sayacı görsün (kurulumda: manage.py createcachetable).
+GIRIS_HESAP_LIMIT = int(env("GIRIS_HESAP_LIMIT", "5"))
+GIRIS_IP_LIMIT = int(env("GIRIS_IP_LIMIT", "20"))
+GIRIS_KILIT_DAKIKA = int(env("GIRIS_KILIT_DAKIKA", "15"))
+CACHES = {
+    "default": {
+        "BACKEND": "django.core.cache.backends.db.DatabaseCache",
+        "LOCATION": "uzmanbul_onbellek",
+    }
+}
 
 LOGIN_URL = "giris"
 LOGIN_REDIRECT_URL = "panel"
@@ -190,7 +223,7 @@ USE_I18N = True
 USE_TZ = True
 
 # --- Statik dosyalar ---
-STATIC_URL = "/static/"
+STATIC_URL = f"{URL_ONEKI}/static/"
 STATICFILES_DIRS = [BASE_DIR / "static"]
 STATIC_ROOT = BASE_DIR / "staticfiles"
 

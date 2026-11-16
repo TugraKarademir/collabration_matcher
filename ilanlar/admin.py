@@ -16,7 +16,7 @@ from django.urls import path, reverse
 from django.utils import timezone
 from django.utils.html import format_html
 
-from .forms import HocaIceAktarForm
+from .forms import HocaIceAktarForm, YonetimProfilForm
 from .ice_aktar import hocalari_ice_aktar
 from .models import Ilan, Profil
 
@@ -31,6 +31,7 @@ if admin.site.is_registered(User):
 
 class ProfilInline(admin.StackedInline):
     model = Profil
+    form = YonetimProfilForm  # unvan listeden seçilir
     can_delete = False
     verbose_name_plural = "Akademik profil"
     fields = ("unvan", "fakulte", "bolum", "telefon", "uzmanlik_alanlari", "orcid",
@@ -92,9 +93,11 @@ class HocaAdmin(UserAdmin):
         n = queryset.update(is_active=True)
         self.message_user(request, f"{n} hesap aktifleştirildi.")
 
-    def save_model(self, request, obj, form, change):
-        super().save_model(request, obj, form, change)
-        Profil.objects.get_or_create(kullanici=obj)
+    def save_related(self, request, form, formsets, change):
+        # Önce sayfadaki "Akademik profil" formu kaydedilir; profil girilmediyse boş profil açılır.
+        # (save_model içinde açılırsa, profil formu ikinci kez eklemeye çalışıp hata veriyordu.)
+        super().save_related(request, form, formsets, change)
+        Profil.objects.get_or_create(kullanici=form.instance)
 
     def get_urls(self):
         return [

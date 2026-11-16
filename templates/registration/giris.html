@@ -7,7 +7,8 @@
 
   <form method="post">
     {% csrf_token %}
-    {% if form.non_field_errors %}<div class="mesaj mesaj-error">Kullanıcı adı veya şifre hatalı ya da bu sisteme giriş yetkiniz yok.</div>{% endif %}
+    {% if form.kilitli %}<div class="mesaj mesaj-error">{{ form.non_field_errors.0 }}</div>
+    {% elif form.non_field_errors %}<div class="mesaj mesaj-error">Kullanıcı adı veya şifre hatalı ya da bu sisteme giriş yetkiniz yok.</div>{% endif %}
     <label for="id_username">{% if LDAP_ENABLED %}Kurumsal kullanıcı adı veya e-posta{% else %}Kullanıcı adı{% endif %}</label>
     <input id="id_username" name="username" type="text" autocomplete="username" required autofocus value="{{ form.username.value|default:'' }}">
     <label for="id_password">Şifre</label>

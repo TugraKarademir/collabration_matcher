@@ -14,6 +14,12 @@ class YonetimSitesi(AdminSite):
     index_title = "Yönetim"
     index_template = "admin/yonetim_index.html"
 
+    @property
+    def login_form(self):  # hatalı deneme sınırı (geç içe aktarma: uygulama yüklenirken döngü olmasın)
+        from .giris_siniri import SinirliYonetimGirisFormu
+
+        return SinirliYonetimGirisFormu
+
     def index(self, request, extra_context=None):
         from django.contrib.auth.models import User
 

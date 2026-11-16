@@ -31,6 +31,9 @@ python manage.py runserver
 
 ## Linux sunucu kurulumu (Ubuntu/Debian)
 
+Site adresi: **https://uzmanbul.sinop.edu.tr/ortakbul/** — `.env` içinde `URL_ONEKI=/ortakbul`,
+nginx tarafında `deploy/nginx.conf` (önek nginx'te silinir, Django adreslere geri ekler).
+
 ```bash
 sudo apt install python3-venv python3-dev postgresql nginx libldap2-dev libsasl2-dev build-essential
 sudo locale-gen tr_TR.UTF-8
@@ -42,8 +45,9 @@ sudo python3 -m venv venv && sudo venv/bin/pip install -r requirements.txt
 # Veritabanı (şifreyi dosyada değiştirin)
 sudo -u postgres psql -f deploy/postgresql_kurulum.sql
 
-sudo cp .env.example .env && sudo nano .env      # DB, SECRET_KEY, LDAP/OIDC bilgileri
+sudo cp .env.example .env && sudo nano .env      # DB, SECRET_KEY, AuthAPI/LDAP/OIDC bilgileri; URL_ONEKI=/ortakbul
 sudo venv/bin/python manage.py migrate
+sudo venv/bin/python manage.py createcachetable   # giriş deneme sınırı sayaçları
 sudo venv/bin/python manage.py collectstatic --noinput
 sudo venv/bin/python manage.py createsuperuser   # yerel yönetici hesabı
 sudo chown -R uzmanbul:www-data /opt/uzmanbul && sudo chmod 600 /opt/uzmanbul/.env
@@ -78,7 +82,7 @@ LDAP_REQUIRE_GROUP=CN=Akademisyenler,OU=Gruplar,DC=kurum,DC=edu,DC=tr   # isteğ
 
 ### B) Microsoft Entra ID / Office 365 (tek tıkla “Microsoft ile giriş”)
 Azure portalında *App registration* oluşturun, Redirect URI:
-`https://uzmanbul.kurum.edu.tr/oidc/callback/`
+`https://uzmanbul.sinop.edu.tr/ortakbul/oidc/callback/` (alt yol `URL_ONEKI` ile aynı olmalı)
 ```
 OIDC_ENABLED=True
 OIDC_TENANT_ID=...
@@ -114,9 +118,12 @@ Taslak ──Yayınla──► Yayında (30 gün) ──► Süresi doldu ─┐
 
 ## Hoca bilgileri (LDAP'tan kilitli)
 
-- **Unvan, ad, soyad ve kurumsal e-posta** her girişte LDAP'tan yeniden yazılır; hoca profil sayfasında
-  bunları yalnızca görür, değiştiremez. İlanlardaki iletişim e-postası da her zaman bu kurumsal adrestir.
-- Hoca yalnızca fakülte/bölüm, telefon, uzmanlık alanları, ORCID ve akademik profil bağlantısını düzenler.
+- **Ad, soyad ve kurumsal e-posta** her girişte LDAP'tan / kurum servisinden (AuthAPI) yeniden yazılır; hoca profil
+  sayfasında bunları yalnızca görür, değiştiremez. İlanlardaki iletişim e-postası da her zaman bu kurumsal adrestir.
+- **Unvan** kurum servisinden (AuthAPI) gelmez: hoca profil sayfasında listeden seçer ve istediği zaman değiştirebilir.
+  Unvanı boş olan kullanıcı (ör. ilk girişte) unvanını kaydedene kadar yalnızca profil sayfasını kullanabilir.
+  (Gerçek LDAP açıksa ve `title` doluysa unvan her girişte LDAP'taki değerle yeniden yazılır.)
+- Hoca ayrıca fakülte/bölüm, telefon, uzmanlık alanları, ORCID ve akademik profil bağlantısını düzenler.
 - LDAP öznitelik adları kurumunuzda farklıysa `.env` içindeki `LDAP_ATTR_*` değerlerini değiştirin.
 
 ## Hocaları elle ekleme

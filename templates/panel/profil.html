@@ -5,9 +5,12 @@
 <div class="form-kutu">
   <h1>Profilim</h1>
 
+  {% if not profil.unvan %}
+    <div class="bilgi-kutu uyari">Hoş geldiniz! Devam etmeden önce lütfen aşağıdan <b>unvanınızı</b> seçip profilinizi kaydedin. Unvan, ilanlarınızda adınızın önünde görünür.</div>
+  {% endif %}
+
   <div class="kilitli">
     <dl class="ozellik">
-      <dt>Unvan</dt><dd>{{ profil.unvan|default:"—" }}</dd>
       <dt>Ad Soyad</dt><dd>{{ user.get_full_name|default:user.username }}</dd>
       <dt>Kurumsal e-posta</dt><dd>{{ user.email|default:"—" }}</dd>
     </dl>

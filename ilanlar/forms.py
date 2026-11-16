@@ -44,14 +44,54 @@ class KapatForm(forms.Form):
     )
 
 
+UNVANLAR = [
+    "Prof. Dr.", "Doç. Dr.", "Dr. Öğr. Üyesi", "Öğr. Gör. Dr.", "Öğr. Gör.",
+    "Arş. Gör. Dr.", "Arş. Gör.", "Okt.", "Dr.", "Uzm. Dr.", "Uzm.",
+]
+
+
 class ProfilForm(forms.ModelForm):
-    """Hocanın düzenleyebileceği alanlar. Unvan, ad-soyad ve e-posta LDAP'tan
-    geldiği için bu formda YOKTUR."""
+    """Hocanın düzenleyebileceği alanlar. Ad-soyad ve e-posta kurumsal servisten
+    geldiği için bu formda YOKTUR. Unvan servisten gelmez; hoca listeden seçer (zorunlu)."""
+
+    unvan = forms.ChoiceField(
+        label="Unvan", help_text="İlanlarınızda adınızın önünde görünür.",
+        error_messages={"required": "Lütfen unvanınızı seçin."},
+    )
 
     class Meta:
         model = Profil
-        fields = ["fakulte", "bolum", "telefon", "uzmanlik_alanlari", "orcid", "akademik_profil_url"]
+        fields = ["unvan", "fakulte", "bolum", "telefon", "uzmanlik_alanlari", "orcid", "akademik_profil_url"]
         widgets = {"uzmanlik_alanlari": forms.Textarea(attrs={"rows": 3})}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["unvan"].choices = unvan_secenekleri(self.instance.unvan, "— Seçin —")
+
+
+def unvan_secenekleri(mevcut, bos_etiket):
+    """UNVANLAR listesi; kayıttaki farklı yazım (CSV vb.) varsa kaybolmasın diye başa eklenir."""
+    secenekler = list(UNVANLAR)
+    mevcut = (mevcut or "").strip()
+    if mevcut and mevcut not in secenekler:
+        secenekler.insert(0, mevcut)
+    return [("", bos_etiket)] + [(u, u) for u in secenekler]
+
+
+class YonetimProfilForm(forms.ModelForm):
+    """Yönetim Paneli → Hoca ekle / düzenle sayfasındaki profil bölümü. Unvan listeden seçilir;
+    boş bırakılırsa hoca ilk girişinde kendisi seçer."""
+
+    unvan = forms.ChoiceField(label="Unvan", required=False)
+
+    class Meta:
+        model = Profil
+        fields = "__all__"
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["unvan"].choices = unvan_secenekleri(
+            self.instance.unvan, "— Boş (hoca ilk girişte seçer) —")
 
 
 class HocaIceAktarForm(forms.Form):
