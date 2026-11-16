@@ -1,0 +1,33 @@
+{% extends "admin/index.html" %}
+{% block content %}
+<style>
+  .ozet-izgara { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; margin-bottom: 20px; }
+  .ozet-kart { border: 1px solid var(--hairline-color); border-radius: 8px; padding: 12px 14px; background: var(--body-bg); }
+  .ozet-kart b { display: block; font-size: 26px; line-height: 1.2; }
+  .ozet-kart span { color: var(--body-quiet-color); font-size: 12px; }
+  .hizli a { display: inline-block; margin: 0 8px 8px 0; }
+</style>
+<h2>Özet</h2>
+<div class="ozet-izgara">
+  <div class="ozet-kart"><b>{{ ozet.aktif }}</b><span>Aktif ilan</span></div>
+  <div class="ozet-kart"><b>{{ ozet.bu_hafta_bitecek }}</b><span>7 gün içinde bitecek</span></div>
+  <div class="ozet-kart"><b>{{ ozet.uzman_bulundu }}</b><span>Uzman bulundu</span></div>
+  <div class="ozet-kart"><b>{{ ozet.suresi_doldu }}</b><span>Süresi doldu / kaldırıldı</span></div>
+  <div class="ozet-kart"><b>{{ ozet.taslak }}</b><span>Taslak</span></div>
+  <div class="ozet-kart"><b>{{ ozet.hoca }}</b><span>Aktif hoca hesabı</span></div>
+  <div class="ozet-kart"><b>{{ ozet.onamsiz }}</b><span>Henüz onam vermemiş</span></div>
+</div>
+<p class="hizli">
+  <a class="button" href="{% url 'admin:auth_user_add' %}">+ Hoca ekle</a>
+  <a class="button" href="{{ ice_aktar_url }}">CSV ile hoca içe aktar</a>
+  <a class="button" href="{% url 'admin:ilanlar_ilan_changelist' %}?durum__exact=yayinda">Yayındaki ilanlar</a>
+  <a class="button" href="{% url 'aktif_ilanlar' %}" target="_blank">Siteyi görüntüle ↗</a>
+</p>
+{% if fakulteler %}
+<h2>Birimlere göre ilan sayısı</h2>
+<table style="margin-bottom:24px">
+  {% for f in fakulteler %}<tr><td>{{ f.sahip_fakulte }}</td><td><b>{{ f.sayi }}</b></td></tr>{% endfor %}
+</table>
+{% endif %}
+{{ block.super }}
+{% endblock %}

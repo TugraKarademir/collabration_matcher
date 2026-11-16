@@ -103,6 +103,48 @@ Taslak ──Yayınla──► Yayında (30 gün) ──► Süresi doldu ─┐
 - Süre: `ILAN_YAYIN_SURESI_GUN=30`.
 - Bitime 3 gün kala hatırlatma e-postası: zamanlayıcı komutuna `--hatirlat` ekleyin.
 
+## Onam (açık rıza)
+
+- Akademisyen girişinde kullanıcı adı/şifrenin altında **tek bir onam kutusu** vardır; işaretlenmeden giriş yapılamaz.
+  Onay tarihi ve metin sürümü hocanın profiline kaydedilir (Yönetim Paneli → Hocalar listesinde “Onam” sütunu).
+- Microsoft ile girenlere onam metni ilk girişte ayrı sayfada (`/onam/`) gösterilir.
+- Metin: `templates/onam_metni.html` (hukuk biriminiz düzenleyebilir). Metni değiştirdiğinizde
+  `.env` içindeki `ONAM_SURUMU` değerini 1 artırın; tüm hocalardan yeniden onay alınır.
+
+## Hoca bilgileri (LDAP'tan kilitli)
+
+- **Unvan, ad, soyad ve kurumsal e-posta** her girişte LDAP'tan yeniden yazılır; hoca profil sayfasında
+  bunları yalnızca görür, değiştiremez. İlanlardaki iletişim e-postası da her zaman bu kurumsal adrestir.
+- Hoca yalnızca fakülte/bölüm, telefon, uzmanlık alanları, ORCID ve akademik profil bağlantısını düzenler.
+- LDAP öznitelik adları kurumunuzda farklıysa `.env` içindeki `LDAP_ATTR_*` değerlerini değiştirin.
+
+## Hocaları elle ekleme
+
+Üç yol var (hepsi aynı kuralları kullanır — aynı e-posta varsa yeni kayıt açılmaz, güncellenir):
+
+1. **Yönetim Paneli → Hocalar → “CSV ile içe aktar”**: Excel'den CSV yükleyin. Örnek: [docs/ornek_hocalar.csv](docs/ornek_hocalar.csv)
+   ```
+   kullanici_adi;eposta;unvan;ad;soyad;fakulte;bolum
+   ```
+2. **Yönetim Paneli → Hocalar → “Hoca ekle”**: tek tek ekleme. LDAP kullanıcıları için şifreyi boş bırakın.
+3. **Komut satırı**:
+   ```bash
+   python manage.py hoca_ice_aktar hocalar.csv --ldap
+   ```
+   `--ldap` ile her hocanın bilgileri giriş yapmasını beklemeden LDAP'tan çekilir.
+
+- Eklenen hoca LDAP ile ilk girişinde **e-posta veya kullanıcı adı** üzerinden bu kayda bağlanır.
+- LDAP'ta olmayan hocalar (misafir, emekli vb.) için Yönetim Panelinden şifre belirleyin; bu hocalar yerel şifreyle girer.
+- Sisteme **yalnızca eklediğiniz hocaların** girmesini istiyorsanız: `LDAP_YENI_KULLANICI_OLUSTUR=False`.
+
+## Yönetim Paneli (`/yonetim/`)
+
+- Ana sayfada özet: aktif ilan, 7 gün içinde bitecek, uzman bulunan, süresi dolan, taslak, hoca ve onam vermemiş hoca sayıları; birimlere göre ilan sayısı.
+- **Hocalar**: arama/filtre, ekleme, CSV içe aktarma, pasifleştirme (giriş yapamaz), yönetici yetkisi verme (“Yönetici durumu”).
+- **İlanlar**: toplu işlemler — yayından kaldır, süreyi 30 gün uzat, uzman bulundu, yeniden yayınla; ilanı düzenleme.
+- Yönetici olmak için: `python manage.py createsuperuser` **veya** hocanın kaydında “Yönetici durumu” ve “Süper kullanıcı” kutuları
+  **veya** `.env` içinde `LDAP_YONETICI_GROUP=` ile bir AD grubu tanımlayın. Yöneticiler sitenin üst menüsünde “Yönetim Paneli” bağlantısını görür.
+
 ## Testler
 ```bash
 DB_ENGINE=sqlite python manage.py test ilanlar

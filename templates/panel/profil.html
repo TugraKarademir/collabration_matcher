@@ -4,7 +4,17 @@
 <p class="geri"><a href="{% url 'panel' %}">‹ Panele dön</a></p>
 <div class="form-kutu">
   <h1>Profilim</h1>
-  <p class="soluk">Bu bilgiler ilanlarınızda ilan sahibi olarak görünür. Uzmanlık alanlarınız size uygun ilanları önermek için kullanılır.</p>
+
+  <div class="kilitli">
+    <dl class="ozellik">
+      <dt>Unvan</dt><dd>{{ profil.unvan|default:"—" }}</dd>
+      <dt>Ad Soyad</dt><dd>{{ user.get_full_name|default:user.username }}</dd>
+      <dt>Kurumsal e-posta</dt><dd>{{ user.email|default:"—" }}</dd>
+    </dl>
+    <p class="yardim">🔒 Bu bilgiler kurumsal kullanıcı dizininden (LDAP) otomatik alınır ve buradan değiştirilemez. Hatalıysa Personel Daire Başkanlığı / Bilgi İşlem ile iletişime geçin.</p>
+  </div>
+
+  <p class="soluk">Aşağıdaki bilgiler ilanlarınızda görünür. Uzmanlık alanlarınız size uygun ilanları önermek için kullanılır.</p>
   <form method="post" novalidate>
     {% csrf_token %}
     {% include "panel/_form_alanlari.html" %}

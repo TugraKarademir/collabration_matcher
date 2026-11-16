@@ -48,7 +48,8 @@ class Command(BaseCommand):
                 continue
             ilan = Ilan.objects.create(
                 sahibi=kullanicilar[i], baslik=baslik, tur=tur, aranan_uzmanlik=uzm, anahtar_kelimeler=kel,
-                beklenen_katki=katki, hedef=hedef, iletisim_eposta=kullanicilar[i].email,
+                beklenen_katki=katki, hedef=hedef,
+                uzman_ozellikleri=f"{uzm} alanında yayın veya proje deneyimi olan, analiz ve yazım süreçlerine katkı verebilecek bir öğretim üyesi.", iletisim_eposta=kullanicilar[i].email,
                 ozet=f"{baslik} konulu çalışmamız için {uzm.lower()} alanında deneyimli bir araştırmacıyla birlikte çalışmak istiyoruz.",
             )
             ilan.yayinla()
@@ -59,4 +60,10 @@ class Command(BaseCommand):
                     durum=Ilan.Durum.SURESI_DOLDU, kapanis_tarihi=t + timedelta(days=30))
             elif gecmis < 0:  # uzman bulundu
                 ilan.kapat(Ilan.Durum.UZMAN_BULUNDU, "Eğitim Fakültesi'nden bir hocamızla çalışmaya başladık.")
-        self.stdout.write(self.style.SUCCESS("Örnek veriler hazır. Demo şifre: demo12345"))
+        yonetici, yeni = User.objects.get_or_create(username="yonetici", defaults={
+            "email": "yonetici@ornek.edu.tr", "is_staff": True, "is_superuser": True})
+        if yeni:
+            yonetici.set_password("demo12345")
+            yonetici.save()
+        self.stdout.write(self.style.SUCCESS(
+            "Örnek veriler hazır. Hocalar: aylmaz, mdemir, zkaya · Yönetici: yonetici · Demo şifre: demo12345"))

@@ -35,12 +35,24 @@ KURUM_ADI = env("KURUM_ADI", "Üniversitemiz")
 KURUM_EPOSTA_ALANI = env("KURUM_EPOSTA_ALANI", "")
 ILAN_YAYIN_SURESI_GUN = int(env("ILAN_YAYIN_SURESI_GUN", "30"))
 ARSIVDE_KALDIRILANLARI_GOSTER = env_bool("ARSIVDE_KALDIRILANLARI_GOSTER", False)
+# Onam metni değiştiğinde artırın: tüm hocalardan yeniden onay alınır.
+ONAM_SURUMU = int(env("ONAM_SURUMU", "1"))
 
 LDAP_ENABLED = env_bool("LDAP_ENABLED", False)
+# False: yalnızca yöneticinin önceden eklediği hocalar giriş yapabilir.
+LDAP_YENI_KULLANICI_OLUSTUR = env_bool("LDAP_YENI_KULLANICI_OLUSTUR", True)
+# LDAP'tan alınacak öznitelikler (kurumunuzun dizin yapısına göre değiştirin)
+LDAP_ATTR_KULLANICI_ADI = env("LDAP_ATTR_KULLANICI_ADI", "sAMAccountName")
+LDAP_ATTR_AD = env("LDAP_ATTR_AD", "givenName")
+LDAP_ATTR_SOYAD = env("LDAP_ATTR_SOYAD", "sn")
+LDAP_ATTR_EPOSTA = env("LDAP_ATTR_EPOSTA", "mail")
+LDAP_ATTR_UNVAN = env("LDAP_ATTR_UNVAN", "title")
+LDAP_ATTR_FAKULTE = env("LDAP_ATTR_FAKULTE", "company")
+LDAP_ATTR_BOLUM = env("LDAP_ATTR_BOLUM", "department")
 OIDC_ENABLED = env_bool("OIDC_ENABLED", False)
 
 INSTALLED_APPS = [
-    "django.contrib.admin",
+    "ilanlar.apps.YonetimAdminConfig",  # özel yönetim paneli
     "django.contrib.auth",
     "django.contrib.contenttypes",
     "django.contrib.sessions",
@@ -121,11 +133,11 @@ if LDAP_ENABLED:
         ldap.SCOPE_SUBTREE,
         env("LDAP_USER_FILTER", "(sAMAccountName=%(user)s)"),
     )
-    # AD özniteliklerinden kullanıcı bilgisi doldurma
+    # AD özniteliklerinden kullanıcı bilgisi doldurma (her girişte güncellenir)
     AUTH_LDAP_USER_ATTR_MAP = {
-        "first_name": "givenName",
-        "last_name": "sn",
-        "email": "mail",
+        "first_name": LDAP_ATTR_AD,
+        "last_name": LDAP_ATTR_SOYAD,
+        "email": LDAP_ATTR_EPOSTA,
     }
     AUTH_LDAP_ALWAYS_UPDATE_USER = True
     AUTH_LDAP_CONNECTION_OPTIONS = {
@@ -134,12 +146,20 @@ if LDAP_ENABLED:
     }
     if env("LDAP_CA_CERT_FILE"):
         AUTH_LDAP_GLOBAL_OPTIONS = {ldap.OPT_X_TLS_CACERTFILE: env("LDAP_CA_CERT_FILE")}
-    if env("LDAP_REQUIRE_GROUP"):
+    if env("LDAP_REQUIRE_GROUP") or env("LDAP_YONETICI_GROUP"):
         AUTH_LDAP_GROUP_SEARCH = LDAPSearch(
-            env("LDAP_USER_SEARCH_BASE"), ldap.SCOPE_SUBTREE, "(objectClass=group)"
+            env("LDAP_GROUP_SEARCH_BASE", env("LDAP_USER_SEARCH_BASE")),
+            ldap.SCOPE_SUBTREE, "(objectClass=group)",
         )
         AUTH_LDAP_GROUP_TYPE = ActiveDirectoryGroupType()
+    if env("LDAP_REQUIRE_GROUP"):
         AUTH_LDAP_REQUIRE_GROUP = env("LDAP_REQUIRE_GROUP")
+    if env("LDAP_YONETICI_GROUP"):
+        # Bu AD grubundaki kişiler otomatik olarak yönetim paneline erişir
+        AUTH_LDAP_USER_FLAGS_BY_GROUP = {
+            "is_staff": env("LDAP_YONETICI_GROUP"),
+            "is_superuser": env("LDAP_YONETICI_GROUP"),
+        }
     AUTHENTICATION_BACKENDS.insert(0, "ilanlar.auth.KurumLDAPBackend")
 
 if OIDC_ENABLED:

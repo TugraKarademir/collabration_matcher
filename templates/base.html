@@ -18,6 +18,7 @@
       <a href="{% url 'arsiv' %}" class="{% if aktif_sayfa == 'arsiv' %}secili{% endif %}">Tamamlananlar</a>
       <a href="{% url 'hakkinda' %}">Nasıl Çalışır?</a>
       {% if user.is_authenticated %}
+        {% if user.is_staff %}<a href="{% url 'admin:index' %}">Yönetim Paneli</a>{% endif %}
         <a href="{% url 'panel' %}" class="dugme dugme-kucuk">Panelim</a>
         <form method="post" action="{% url 'cikis' %}" class="satir-ici">{% csrf_token %}
           <button class="bag-dugme" type="submit">Çıkış</button>
@@ -41,7 +42,6 @@
 <footer class="alt">
   <div class="kap">
     © {% now "Y" %} {{ KURUM_ADI }} · İlanlar yayınlandıktan {{ ILAN_YAYIN_SURESI_GUN }} gün sonra otomatik olarak arşive taşınır.
-    · <a href="{% url 'hakkinda' %}#kvkk">KVKK Aydınlatma Metni</a>
   </div>
 </footer>
 </body>

@@ -19,6 +19,11 @@ def ilan_olustur(sahibi, **kw):
     return Ilan.objects.create(**veri)
 
 
+def giris(client, kad):
+    client.login(username=kad, password="sifre12345")
+    Profil.objects.get_or_create(kullanici=User.objects.get(username=kad))[0].onam_kaydet()
+
+
 class IlanAkisiTest(TestCase):
     def setUp(self):
         self.hoca = User.objects.create_user("hoca", "hoca@sinop.edu.tr", "sifre12345", first_name="Ayşe", last_name="Yılmaz")
@@ -56,11 +61,11 @@ class IlanAkisiTest(TestCase):
         self.assertEqual((ilan.bitis_tarihi - ilan.yayin_tarihi).days, 30)
 
     def test_panelden_yayinla_kaldir_uzman_bulundu(self):
-        self.client.login(username="hoca", password="sifre12345")
+        giris(self.client, "hoca")
         r = self.client.post(reverse("ilan_yeni"), {
-            "baslik": "Proje", "tur": "proje", "ozet": "x", "aranan_uzmanlik": "Jeoloji",
+            "baslik": "Proje", "tur": "proje", "ozet": "x", "aranan_uzmanlik": "Jeoloji", "uzman_ozellikleri": "Saha deneyimi",
             "beklenen_katki": "y", "aranan_kisi_sayisi": 1, "calisma_yontemi": "karma",
-            "iletisim_eposta": "hoca@sinop.edu.tr", "yayinla": "1",
+            "yayinla": "1",
         })
         self.assertRedirects(r, reverse("panel"))
         ilan = Ilan.objects.get(baslik="Proje")
@@ -83,7 +88,7 @@ class IlanAkisiTest(TestCase):
     def test_baskasinin_ilanini_yonetemez(self):
         ilan = ilan_olustur(self.hoca)
         ilan.yayinla()
-        self.client.login(username="diger", password="sifre12345")
+        giris(self.client, "diger")
         self.assertEqual(self.client.post(reverse("ilan_kaldir", args=[ilan.pk])).status_code, 404)
         self.assertEqual(self.client.get(reverse("ilan_duzenle", args=[ilan.pk])).status_code, 404)
 
@@ -106,7 +111,7 @@ class IlanAkisiTest(TestCase):
     def test_uzmanlik_onerisi(self):
         ilan = ilan_olustur(self.diger, baslik="Önerilecek ilan", aranan_uzmanlik="İstatistik ve veri")
         ilan.yayinla()
-        self.client.login(username="hoca", password="sifre12345")
+        giris(self.client, "hoca")
         # icontains Türkçe 'İ' için veritabanına göre değişebilir; anahtar kelimeyle de eşleşsin
         Ilan.objects.filter(pk=ilan.pk).update(anahtar_kelimeler="istatistik")
         self.assertContains(self.client.get(reverse("panel")), "Önerilecek ilan")
@@ -115,6 +120,80 @@ class IlanAkisiTest(TestCase):
         ilan = ilan_olustur(self.hoca)
         ilan.yayinla()
         ilan.kapat(Ilan.Durum.SURESI_DOLDU)
-        self.client.login(username="hoca", password="sifre12345")
+        giris(self.client, "hoca")
         self.client.post(reverse("ilan_kopyala", args=[ilan.pk]))
         self.assertEqual(Ilan.objects.filter(sahibi=self.hoca, durum=Ilan.Durum.TASLAK).count(), 1)
+
+
+class OnamVeProfilTest(TestCase):
+    def setUp(self):
+        self.hoca = User.objects.create_user("hoca", "hoca@sinop.edu.tr", "sifre12345", first_name="Ayşe", last_name="Yılmaz")
+        Profil.objects.create(kullanici=self.hoca, unvan="Doç. Dr.")
+
+    def test_onamsiz_giris_yapilamaz(self):
+        r = self.client.post(reverse("giris"), {"username": "hoca", "password": "sifre12345"})
+        self.assertEqual(r.status_code, 200)
+        self.assertNotIn("_auth_user_id", self.client.session)
+
+    def test_onamli_giris_kaydedilir(self):
+        r = self.client.post(reverse("giris"), {"username": "hoca", "password": "sifre12345", "onam": "on"})
+        self.assertRedirects(r, reverse("panel"))
+        self.assertTrue(Profil.objects.get(kullanici=self.hoca).onam_gecerli)
+
+    def test_onam_yoksa_panel_onam_sayfasina_yonlenir(self):
+        self.client.login(username="hoca", password="sifre12345")
+        r = self.client.get(reverse("panel"))
+        self.assertTrue(r["Location"].startswith("/onam/"))
+        self.client.post("/onam/", {"onam": "on", "next": "/panel/"})
+        self.assertEqual(self.client.get(reverse("panel")).status_code, 200)
+
+    def test_hoca_unvan_ad_eposta_degistiremez(self):
+        giris(self.client, "hoca")
+        self.client.post(reverse("profil"), {
+            "unvan": "Prof. Dr.", "first_name": "Sahte", "email": "sahte@x.com", "fakulte": "Fen", "bolum": "Kimya",
+        })
+        self.hoca.refresh_from_db()
+        profil = Profil.objects.get(kullanici=self.hoca)
+        self.assertEqual((profil.unvan, self.hoca.first_name, self.hoca.email), ("Doç. Dr.", "Ayşe", "hoca@sinop.edu.tr"))
+        self.assertEqual(profil.fakulte, "Fen")
+
+    def test_ilan_epostasi_kurumsal_adres(self):
+        ilan = ilan_olustur(self.hoca, iletisim_eposta="baska@gmail.com")
+        ilan.yayinla()
+        self.assertEqual(ilan.iletisim_eposta, "hoca@sinop.edu.tr")
+
+    def test_kartta_iletisim_ve_detay_dugmesi(self):
+        ilan = ilan_olustur(self.hoca, uzman_ozellikleri="R ile ileri analiz")
+        ilan.yayinla()
+        r = self.client.get(reverse("aktif_ilanlar"))
+        self.assertContains(r, "İletişime geç")
+        self.assertContains(r, "Detayları gör")
+        self.assertContains(r, "R ile ileri analiz")
+
+
+class YonetimTest(TestCase):
+    def setUp(self):
+        self.admin = User.objects.create_superuser("yonetici", "y@sinop.edu.tr", "sifre12345")
+        self.client.login(username="yonetici", password="sifre12345")
+
+    def test_csv_ice_aktarma(self):
+        from .ice_aktar import hocalari_ice_aktar
+        csv_ = (
+            "kullanici_adi;eposta;unvan;ad;soyad;fakulte;bolum\n"
+            ";elif@sinop.edu.tr;Dr.;Elif;Deneme;Eğitim;BÖTE\n"
+        )
+        rapor = hocalari_ice_aktar(csv_.encode("utf-8-sig"))
+        self.assertEqual(rapor["eklenen"], 1)
+        u = User.objects.get(email="elif@sinop.edu.tr")
+        self.assertEqual(u.username, "elif")
+        self.assertFalse(u.has_usable_password())
+        self.assertEqual(u.profil.unvan, "Dr.")
+        # ikinci kez: güncellenir, çoğalmaz
+        rapor = hocalari_ice_aktar(csv_.replace("Dr.;", "Doç. Dr.;").encode("cp1254"))
+        self.assertEqual(rapor["guncellenen"], 1)
+        self.assertEqual(User.objects.filter(email="elif@sinop.edu.tr").count(), 1)
+
+    def test_yonetim_sayfalari_acilir(self):
+        for url in ["/yonetim/", "/yonetim/auth/user/", "/yonetim/auth/user/ice-aktar/",
+                    "/yonetim/auth/user/add/", "/yonetim/ilanlar/ilan/"]:
+            self.assertEqual(self.client.get(url).status_code, 200, url)

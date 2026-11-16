@@ -9,12 +9,22 @@ from django.utils import timezone
 
 
 class Profil(models.Model):
-    """Akademisyenin kurum içi bilgileri. LDAP/OIDC girişinde otomatik oluşturulur."""
+    """Akademisyenin kurum içi bilgileri. LDAP/OIDC girişinde otomatik oluşturulur.
+    Unvan, ad, soyad ve e-posta LDAP'tan gelir; hoca bunları değiştiremez
+    (yalnızca yönetici, LDAP'ta olmayan hocalar için düzenleyebilir)."""
+
+    class Kaynak(models.TextChoices):
+        LDAP = "ldap", "Kurumsal dizin (LDAP)"
+        MICROSOFT = "microsoft", "Microsoft Entra ID"
+        ELLE = "elle", "Yönetici tarafından eklendi"
 
     kullanici = models.OneToOneField(
         settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="profil"
     )
     unvan = models.CharField("Unvan", max_length=60, blank=True, help_text="Örn. Doç. Dr.")
+    kaynak = models.CharField("Hesap kaynağı", max_length=20, choices=Kaynak.choices, default=Kaynak.ELLE)
+    onam_tarihi = models.DateTimeField("Onam tarihi", null=True, blank=True)
+    onam_surumu = models.PositiveSmallIntegerField("Onam metni sürümü", default=0)
     fakulte = models.CharField("Fakülte / Enstitü / YO", max_length=150, blank=True)
     bolum = models.CharField("Bölüm / Anabilim Dalı", max_length=150, blank=True)
     telefon = models.CharField("Telefon", max_length=40, blank=True)
@@ -39,6 +49,15 @@ class Profil(models.Model):
     def tam_ad(self):
         ad = self.kullanici.get_full_name() or self.kullanici.username
         return f"{self.unvan} {ad}".strip()
+
+    @property
+    def onam_gecerli(self):
+        return bool(self.onam_tarihi) and self.onam_surumu >= settings.ONAM_SURUMU
+
+    def onam_kaydet(self):
+        self.onam_tarihi = timezone.now()
+        self.onam_surumu = settings.ONAM_SURUMU
+        self.save(update_fields=["onam_tarihi", "onam_surumu"])
 
     def uzmanlik_listesi(self):
         return [x.strip() for x in self.uzmanlik_alanlari.split(",") if x.strip()]
@@ -93,10 +112,17 @@ class Ilan(models.Model):
     tur = models.CharField("Çalışma türü", max_length=20, choices=Tur.choices)
     ozet = models.TextField(
         "Çalışmanın kısa açıklaması",
-        help_text="Gizli bilgi paylaşmayın; ilan herkese açık yayınlanır.",
+        max_length=1500,
+        help_text="Çalışmanın konusu ve amacı (en fazla 1500 karakter). Gizli bilgi paylaşmayın; ilan herkese açık yayınlanır.",
     )
     aranan_uzmanlik = models.CharField(
-        "Aranan uzmanlık alanı", max_length=250, help_text="Örn. Biyoistatistik, Makine öğrenmesi"
+        "Aranan uzmanlık alanı", max_length=250, help_text="Kısa başlık. Örn. Biyoistatistik, Makine öğrenmesi"
+    )
+    uzman_ozellikleri = models.TextField(
+        "Aranan uzmanın özellikleri",
+        max_length=1500,
+        default="",
+        help_text="Örn. SPSS/R ile ileri analiz deneyimi, alanında SCI yayını, saha çalışmasına katılabilecek, İngilizce yazım.",
     )
     anahtar_kelimeler = models.CharField(
         "Anahtar kelimeler", max_length=250, blank=True, help_text="Virgülle ayırın."
@@ -161,6 +187,8 @@ class Ilan(models.Model):
         self.sahip_ad = profil.tam_ad if profil else (self.sahibi.get_full_name() or self.sahibi.username)
         self.sahip_fakulte = profil.fakulte if profil else ""
         self.sahip_bolum = profil.bolum if profil else ""
+        if self.sahibi.email:  # iletişim e-postası her zaman kurumsal adres (LDAP)
+            self.iletisim_eposta = self.sahibi.email
 
     def yayinla(self):
         simdi = timezone.now()

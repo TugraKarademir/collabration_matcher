@@ -10,8 +10,8 @@ urlpatterns = [
     path("ilan/<int:pk>/", views.ilan_detay, name="ilan_detay"),
     path("hakkinda/", views.hakkinda, name="hakkinda"),
     # Giriş / çıkış
-    path("giris/", auth_views.LoginView.as_view(template_name="registration/giris.html",
-                                                redirect_authenticated_user=True), name="giris"),
+    path("giris/", views.GirisView.as_view(), name="giris"),
+    path("onam/", views.onam, name="onam"),
     path("cikis/", auth_views.LogoutView.as_view(), name="cikis"),
     # Panel
     path("panel/", views.panel, name="panel"),

@@ -148,6 +148,30 @@ h2 { font-size: 1.2rem; margin: 28px 0 12px; }
 .metin { max-width: 860px; margin: 0 auto; }
 .adimlar li { margin-bottom: 8px; }
 
+/* Kart bölümleri ve düğmeler */
+.sahip-satir { margin: 0 0 12px; font-size: .9rem; font-weight: 600; color: var(--soluk); }
+.kart-bolum { margin-bottom: 10px; }
+.kart-bolum h4 { margin: 0 0 3px; font-size: .78rem; text-transform: uppercase; letter-spacing: .04em; color: var(--soluk); font-weight: 600; }
+.kart-bolum h4 .aranan { text-transform: none; letter-spacing: 0; font-size: .95rem; color: var(--ana-koyu); font-weight: 700; }
+.kart-bolum p { margin: 0; font-size: .93rem; }
+.kart .kelimeler { margin-top: auto; padding-top: 4px; }
+.kart-dugmeler { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 6px 0 12px; }
+.kart-dugmeler .dugme { padding: 9px 10px; font-size: .92rem; }
+.kelimeler.bosluk { margin-top: 18px; }
+.iletisim-alt { margin-top: 28px; padding: 18px; border-radius: 12px; background: #eef3f8; display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.iletisim-alt p { margin: 2px 0 0; }
+
+/* Onam */
+.onam-kutu { max-height: 220px; overflow-y: auto; border: 1px solid var(--cizgi); border-radius: 8px; padding: 10px 14px; margin: 18px 0 10px; font-size: .85rem; background: #fafbfc; }
+.onam-kutu h3 { font-size: .92rem; margin: 4px 0 8px; }
+.onam-kutu p { margin: 0 0 8px; }
+.giris-kutu label.onam-onay { display: flex; gap: 8px; align-items: flex-start; font-weight: 600; font-size: .9rem; margin: 6px 0; }
+.onam-onay input { margin-top: 4px; }
+.giris-kutu.genis { max-width: 620px; }
+.ortala { text-align: center; margin-top: 12px; }
+.kilitli { background: #f8fafc; border: 1px solid var(--cizgi); border-radius: 10px; padding: 14px; margin-bottom: 18px; }
+.kilitli .yardim { display: block; margin-top: 10px; font-size: .85rem; }
+
 .alt { border-top: 1px solid var(--cizgi); padding: 18px 0; color: var(--soluk); font-size: .85rem; background: #fff; }
 
 @media (max-width: 860px) {

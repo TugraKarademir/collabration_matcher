@@ -1,19 +1,40 @@
 from django import forms
+from django.contrib.auth.forms import AuthenticationForm
 
 from .models import Ilan, Profil
+
+ONAM_ETIKETI = "Aydınlatma ve açık rıza (onam) metnini okudum, onaylıyorum."
+
+
+class OnamliGirisFormu(AuthenticationForm):
+    """Akademisyen girişi: kullanıcı adı + şifre + tek onam kutusu."""
+
+    onam = forms.BooleanField(
+        label=ONAM_ETIKETI,
+        error_messages={"required": "Giriş yapmak için onam metnini onaylamanız gerekir."},
+    )
+
+
+class OnamFormu(forms.Form):
+    """Microsoft ile giriş veya onam metni güncellendiğinde gösterilen onay formu."""
+
+    onam = forms.BooleanField(
+        label=ONAM_ETIKETI,
+        error_messages={"required": "Devam etmek için onam metnini onaylamanız gerekir."},
+    )
 
 
 class IlanForm(forms.ModelForm):
     class Meta:
         model = Ilan
         fields = [
-            "baslik", "tur", "ozet", "aranan_uzmanlik", "anahtar_kelimeler",
+            "baslik", "tur", "ozet", "aranan_uzmanlik", "uzman_ozellikleri", "anahtar_kelimeler",
             "beklenen_katki", "aranan_kisi_sayisi", "hedef", "hedef_tarih",
-            "calisma_yontemi", "kurum_disi_kabul",
-            "iletisim_eposta", "iletisim_telefon", "telefon_goster",
+            "calisma_yontemi", "kurum_disi_kabul", "iletisim_telefon", "telefon_goster",
         ]
         widgets = {
-            "ozet": forms.Textarea(attrs={"rows": 5}),
+            "ozet": forms.Textarea(attrs={"rows": 5, "maxlength": 1500}),
+            "uzman_ozellikleri": forms.Textarea(attrs={"rows": 4, "maxlength": 1500}),
             "beklenen_katki": forms.Textarea(attrs={"rows": 3}),
             "hedef_tarih": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
         }
@@ -34,25 +55,20 @@ class KapatForm(forms.Form):
 
 
 class ProfilForm(forms.ModelForm):
-    first_name = forms.CharField(label="Ad", max_length=150)
-    last_name = forms.CharField(label="Soyad", max_length=150)
+    """Hocanın düzenleyebileceği alanlar. Unvan, ad-soyad ve e-posta LDAP'tan
+    geldiği için bu formda YOKTUR."""
 
     class Meta:
         model = Profil
-        fields = ["unvan", "fakulte", "bolum", "telefon", "uzmanlik_alanlari", "orcid", "akademik_profil_url"]
+        fields = ["fakulte", "bolum", "telefon", "uzmanlik_alanlari", "orcid", "akademik_profil_url"]
         widgets = {"uzmanlik_alanlari": forms.Textarea(attrs={"rows": 3})}
 
-    def __init__(self, *args, user=None, **kwargs):
-        super().__init__(*args, **kwargs)
-        self.user = user
-        if user:
-            self.fields["first_name"].initial = user.first_name
-            self.fields["last_name"].initial = user.last_name
 
-    def save(self, commit=True):
-        profil = super().save(commit)
-        if self.user:
-            self.user.first_name = self.cleaned_data["first_name"]
-            self.user.last_name = self.cleaned_data["last_name"]
-            self.user.save(update_fields=["first_name", "last_name"])
-        return profil
+class HocaIceAktarForm(forms.Form):
+    dosya = forms.FileField(
+        label="CSV dosyası",
+        help_text="Sütunlar: kullanici_adi;eposta;unvan;ad;soyad;fakulte;bolum (Excel'den 'CSV UTF-8' olarak kaydedin).",
+    )
+    ldap_esitle = forms.BooleanField(
+        label="Bilgileri LDAP'tan da çek (LDAP açıksa)", required=False, initial=True,
+    )

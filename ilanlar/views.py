@@ -1,15 +1,17 @@
-from functools import reduce
+from functools import reduce, wraps
 from operator import or_
 
 from django.contrib import messages
+from django.contrib.auth import views as auth_views
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
 from django.db.models import F, Q
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
-from .forms import IlanForm, KapatForm, ProfilForm
+from .forms import IlanForm, KapatForm, OnamFormu, OnamliGirisFormu, ProfilForm
 from .models import Ilan, Profil
 
 ARAMA_ALANLARI = ["baslik", "ozet", "aranan_uzmanlik", "anahtar_kelimeler", "sahip_ad", "sahip_bolum", "hedef"]
@@ -78,18 +80,63 @@ def hakkinda(request):
     return render(request, "ilanlar/hakkinda.html")
 
 
-# ---------------- Panel (giriş gerekir) ----------------
+# ---------------- Giriş ve onam ----------------
 
 def _profil(user):
     profil, _ = Profil.objects.get_or_create(kullanici=user)
     return profil
 
 
+class GirisView(auth_views.LoginView):
+    """Kullanıcı adı + şifre + tek onam kutusu. Onay, profile tarihiyle kaydedilir."""
+
+    template_name = "registration/giris.html"
+    authentication_form = OnamliGirisFormu
+    redirect_authenticated_user = True
+
+    def form_valid(self, form):
+        yanit = super().form_valid(form)
+        _profil(self.request.user).onam_kaydet()
+        return yanit
+
+
+@login_required
+def onam(request):
+    """Microsoft ile girenler veya onam metni güncellendiğinde bir kez gösterilir."""
+    profil = _profil(request.user)
+    sonraki = request.GET.get("next") or request.POST.get("next") or ""
+    if not url_has_allowed_host_and_scheme(sonraki, {request.get_host()}):
+        sonraki = ""
+    if request.method == "POST":
+        form = OnamFormu(request.POST)
+        if form.is_valid():
+            profil.onam_kaydet()
+            return redirect(sonraki or "panel")
+    else:
+        form = OnamFormu()
+    return render(request, "registration/onam.html", {"form": form, "next": sonraki})
+
+
+def onam_gerekli(view):
+    """Giriş + geçerli onam olmadan panel sayfaları açılmaz."""
+
+    @login_required
+    @wraps(view)
+    def sarmalayici(request, *args, **kwargs):
+        if not _profil(request.user).onam_gecerli:
+            return redirect(f"/onam/?next={request.path}")
+        return view(request, *args, **kwargs)
+
+    return sarmalayici
+
+
+# ---------------- Panel (giriş + onam gerekir) ----------------
+
 def _kendi_ilani(request, pk):
     return get_object_or_404(Ilan, pk=pk, sahibi=request.user)
 
 
-@login_required
+@onam_gerekli
 def panel(request):
     profil = _profil(request.user)
     ilanlar = request.user.ilanlar.all().order_by("-olusturma_tarihi")
@@ -106,9 +153,12 @@ def panel(request):
     })
 
 
-@login_required
+@onam_gerekli
 def ilan_yeni(request):
     profil = _profil(request.user)
+    if not request.user.email:
+        messages.error(request, "Hesabınızda kurumsal e-posta adresi bulunamadı. Lütfen yönetici ile iletişime geçin.")
+        return redirect("panel")
     if request.method == "POST":
         form = IlanForm(request.POST)
         if form.is_valid():
@@ -123,14 +173,11 @@ def ilan_yeni(request):
                 messages.info(request, "İlan taslak olarak kaydedildi.")
             return redirect("panel")
     else:
-        form = IlanForm(initial={
-            "iletisim_eposta": request.user.email,
-            "iletisim_telefon": profil.telefon,
-        })
+        form = IlanForm(initial={"iletisim_telefon": profil.telefon})
     return render(request, "panel/ilan_form.html", {"form": form, "yeni": True})
 
 
-@login_required
+@onam_gerekli
 def ilan_duzenle(request, pk):
     ilan = _kendi_ilani(request, pk)
     if ilan.gercek_durum not in (Ilan.Durum.TASLAK, Ilan.Durum.YAYINDA):
@@ -153,7 +200,7 @@ def ilan_duzenle(request, pk):
     return render(request, "panel/ilan_form.html", {"form": form, "ilan": ilan, "yeni": False})
 
 
-@login_required
+@onam_gerekli
 @require_POST
 def ilan_yayinla(request, pk):
     ilan = _kendi_ilani(request, pk)
@@ -165,7 +212,7 @@ def ilan_yayinla(request, pk):
     return redirect("panel")
 
 
-@login_required
+@onam_gerekli
 @require_POST
 def ilan_kaldir(request, pk):
     ilan = _kendi_ilani(request, pk)
@@ -175,7 +222,7 @@ def ilan_kaldir(request, pk):
     return redirect("panel")
 
 
-@login_required
+@onam_gerekli
 def ilan_uzman_bulundu(request, pk):
     ilan = _kendi_ilani(request, pk)
     if ilan.gercek_durum != Ilan.Durum.YAYINDA:
@@ -192,7 +239,7 @@ def ilan_uzman_bulundu(request, pk):
     return render(request, "panel/uzman_bulundu.html", {"ilan": ilan, "form": form})
 
 
-@login_required
+@onam_gerekli
 @require_POST
 def ilan_kopyala(request, pk):
     eski = _kendi_ilani(request, pk)
@@ -204,15 +251,15 @@ def ilan_kopyala(request, pk):
     return redirect("ilan_duzenle", pk=yeni.pk)
 
 
-@login_required
+@onam_gerekli
 def profil_duzenle(request):
     profil = _profil(request.user)
     if request.method == "POST":
-        form = ProfilForm(request.POST, instance=profil, user=request.user)
+        form = ProfilForm(request.POST, instance=profil)
         if form.is_valid():
             form.save()
             messages.success(request, "Profiliniz güncellendi.")
             return redirect("panel")
     else:
-        form = ProfilForm(instance=profil, user=request.user)
-    return render(request, "panel/profil.html", {"form": form})
+        form = ProfilForm(instance=profil)
+    return render(request, "panel/profil.html", {"form": form, "profil": profil})

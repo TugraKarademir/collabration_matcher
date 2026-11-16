@@ -8,13 +8,27 @@
     {% endif %}
   </div>
   <h2><a href="{{ ilan.get_absolute_url }}">{{ ilan.baslik }}</a></h2>
-  <p class="aranan"><span>Aranan uzmanlık:</span> {{ ilan.aranan_uzmanlik }}</p>
-  <p class="ozet">{{ ilan.ozet|truncatewords:28 }}</p>
+  <p class="sahip-satir">{{ ilan.sahip_ad }}{% if ilan.sahip_bolum %} · {{ ilan.sahip_bolum }}{% endif %}</p>
+
+  <div class="kart-bolum">
+    <h4>Çalışmanın kısa açıklaması</h4>
+    <p>{{ ilan.ozet|truncatewords:30 }}</p>
+  </div>
+  <div class="kart-bolum">
+    <h4>Aranan uzman: <span class="aranan">{{ ilan.aranan_uzmanlik }}</span></h4>
+    {% if ilan.uzman_ozellikleri %}<p>{{ ilan.uzman_ozellikleri|truncatewords:25 }}</p>{% endif %}
+  </div>
+
   {% if ilan.anahtar_kelime_listesi %}
     <div class="kelimeler">{% for k in ilan.anahtar_kelime_listesi|slice:":5" %}<span>{{ k }}</span>{% endfor %}</div>
   {% endif %}
+
+  <div class="kart-dugmeler">
+    <a class="dugme dugme-ikincil" href="{{ ilan.get_absolute_url }}">Detayları gör</a>
+    <a class="dugme" href="mailto:{{ ilan.iletisim_eposta }}?subject={{ 'Uzman Bul ilanı: '|urlencode }}{{ ilan.baslik|urlencode }}">✉ İletişime geç</a>
+  </div>
   <div class="kart-alt">
-    <span class="sahip">{{ ilan.sahip_ad }}{% if ilan.sahip_bolum %} · {{ ilan.sahip_bolum }}{% endif %}</span>
+    <span>{{ ilan.sahip_fakulte }}</span>
     <span class="tarih">{{ ilan.yayin_tarihi|date:"d.m.Y" }}</span>
   </div>
 </article>

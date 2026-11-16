@@ -17,18 +17,34 @@
       <div class="bilgi-kutu">Bu ilan artık yayında değil. Yine de ilgileniyorsanız ilan sahibine ulaşabilirsiniz.</div>
     {% endif %}
 
-    <h3>Aranan uzmanlık</h3>
+    <h3>Çalışmanın kısa açıklaması</h3>
+    <p>{{ ilan.ozet|linebreaksbr }}</p>
+
+    <h3>Aranan uzmanlık alanı</h3>
     <p class="vurgu">{{ ilan.aranan_uzmanlik }}</p>
 
-    <h3>Çalışma hakkında</h3>
-    <p>{{ ilan.ozet|linebreaksbr }}</p>
+    {% if ilan.uzman_ozellikleri %}
+      <h3>Aranan uzmanın özellikleri</h3>
+      <p>{{ ilan.uzman_ozellikleri|linebreaksbr }}</p>
+    {% endif %}
 
     <h3>Uzmandan beklenen katkı</h3>
     <p>{{ ilan.beklenen_katki|linebreaksbr }}</p>
 
     {% if ilan.anahtar_kelime_listesi %}
-      <div class="kelimeler">{% for k in ilan.anahtar_kelime_listesi %}<a href="{% url 'aktif_ilanlar' %}?q={{ k|urlencode }}">{{ k }}</a>{% endfor %}</div>
+      <div class="kelimeler bosluk">{% for k in ilan.anahtar_kelime_listesi %}<a href="{% url 'aktif_ilanlar' %}?q={{ k|urlencode }}">{{ k }}</a>{% endfor %}</div>
     {% endif %}
+
+    <div class="iletisim-alt">
+      <div>
+        <strong>Bu çalışmaya katkı verebilir misiniz?</strong>
+        <p class="soluk">{{ ilan.sahip_ad }} ile doğrudan iletişime geçin.</p>
+      </div>
+      <div class="dugmeler">
+        <a class="dugme" href="mailto:{{ ilan.iletisim_eposta }}?subject={{ 'Uzman Bul ilanı: '|urlencode }}{{ ilan.baslik|urlencode }}">✉ İletişime geç</a>
+        {% if ilan.telefon_goster and ilan.iletisim_telefon %}<a class="dugme dugme-ikincil" href="tel:{{ ilan.iletisim_telefon }}">☎ Ara</a>{% endif %}
+      </div>
+    </div>
   </article>
 
   <aside class="detay-yan">

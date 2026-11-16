@@ -5,21 +5,29 @@
   <h1>Akademisyen Girişi</h1>
   <p class="soluk">İlan oluşturmak ve yönetmek için kurumsal hesabınızla giriş yapın. İlanları görüntülemek için giriş gerekmez.</p>
 
-  {% if OIDC_ENABLED %}
-    <a class="dugme tam ms" href="{% url 'oidc_authentication_init' %}">Microsoft (Kurumsal hesap) ile giriş yap</a>
-    <div class="ayrac"><span>veya</span></div>
-  {% endif %}
-
   <form method="post">
     {% csrf_token %}
-    {% if form.non_field_errors %}<div class="mesaj mesaj-error">Kullanıcı adı veya şifre hatalı.</div>{% endif %}
+    {% if form.non_field_errors %}<div class="mesaj mesaj-error">Kullanıcı adı veya şifre hatalı ya da bu sisteme giriş yetkiniz yok.</div>{% endif %}
     <label for="id_username">{% if LDAP_ENABLED %}Kurumsal kullanıcı adı veya e-posta{% else %}Kullanıcı adı{% endif %}</label>
     <input id="id_username" name="username" type="text" autocomplete="username" required autofocus value="{{ form.username.value|default:'' }}">
     <label for="id_password">Şifre</label>
     <input id="id_password" name="password" type="password" autocomplete="current-password" required>
+
+    <div class="onam-kutu" tabindex="0" aria-label="Onam metni">{% include "onam_metni.html" %}</div>
+    <label class="onam-onay {% if form.onam.errors %}hatali{% endif %}">
+      <input type="checkbox" name="onam" required {% if form.onam.value %}checked{% endif %}> {{ form.onam.label }}
+    </label>
+    {% for h in form.onam.errors %}<small class="hata">{{ h }}</small>{% endfor %}
+
     <input type="hidden" name="next" value="{{ next }}">
     <button class="dugme tam" type="submit">Giriş yap</button>
   </form>
+
+  {% if OIDC_ENABLED %}
+    <div class="ayrac"><span>veya</span></div>
+    <a class="dugme tam ms" href="{% url 'oidc_authentication_init' %}">Microsoft (Kurumsal hesap) ile giriş yap</a>
+    <small class="yardim">Microsoft ile girişte onam metni ilk girişinizde ayrıca gösterilir.</small>
+  {% endif %}
 
   {# ===== Kurumun dolduracağı alan: giriş bilgilendirmesi ve bağlantılar ===== #}
   <div class="giris-bilgi">

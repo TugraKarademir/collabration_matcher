@@ -1,0 +1,26 @@
+{% extends "admin/base_site.html" %}
+{% block breadcrumbs %}
+<div class="breadcrumbs">
+  <a href="{% url 'admin:index' %}">Yönetim</a> ›
+  <a href="{% url 'admin:auth_user_changelist' %}">Hocalar</a> › CSV ile içe aktar
+</div>
+{% endblock %}
+{% block content %}
+<div style="max-width:760px">
+  <p>Excel'de aşağıdaki sütunlarla bir tablo hazırlayıp <b>“CSV UTF-8 (virgülle ayrılmış)”</b> olarak kaydedin. Ayraç olarak <code>;</code> veya <code>,</code> kullanılabilir.</p>
+  <pre style="background:var(--darkened-bg);padding:10px">kullanici_adi;eposta;unvan;ad;soyad;fakulte;bolum
+ahmet.ornek;ahmet.ornek@kurum.edu.tr;Prof. Dr.;Ahmet;Örnek;Fen-Edebiyat Fakültesi;Kimya</pre>
+  <ul>
+    <li><b>eposta</b> zorunludur. Hoca LDAP ile ilk girişinde bu e-posta (veya kullanıcı adı) üzerinden bu kayda bağlanır.</li>
+    <li><b>kullanici_adi</b> boşsa e-postanın @ öncesi kullanılır.</li>
+    <li>Aynı e-postaya sahip hoca zaten varsa yeni kayıt açılmaz, bilgileri güncellenir.</li>
+    <li>LDAP açıkken unvan, ad, soyad ve e-posta her girişte LDAP'tan yeniden yazılır.</li>
+  </ul>
+  <form method="post" enctype="multipart/form-data">
+    {% csrf_token %}
+    {{ form.as_p }}
+    {% if not ldap_acik %}<p style="color:var(--body-quiet-color)">LDAP şu an kapalı; “LDAP'tan çek” seçeneği yok sayılır.</p>{% endif %}
+    <input type="submit" class="default" value="İçe aktar">
+  </form>
+</div>
+{% endblock %}
