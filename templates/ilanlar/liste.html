@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}{{ baslik }}{% endblock %}
+{% block icerik %}
+<section class="kahraman">
+  <h1>{{ baslik }}</h1>
+  {% if aktif_sayfa == 'aktif' %}
+    <p>Hocalarımızın makale, proje, bildiri ve diğer çalışmaları için aradıkları uzmanlıklar. Uygun olduğunuz bir ilan varsa ilan sahibiyle doğrudan iletişime geçin.</p>
+  {% else %}
+    <p>Uzman bulunarak tamamlanan veya {{ ILAN_YAYIN_SURESI_GUN }} günlük yayın süresi dolan ilanlar. Benzer bir çalışmaya ilgi duyuyorsanız ilan sahibine yine de ulaşabilirsiniz.</p>
+  {% endif %}
+</section>
+
+<form method="get" class="filtre">
+  <input type="search" name="q" value="{{ filtre.q }}" placeholder="Başlık, uzmanlık, anahtar kelime, bölüm…" aria-label="Ara">
+  <select name="tur" aria-label="Çalışma türü">
+    <option value="">Tüm türler</option>
+    {% for d, e in turler %}<option value="{{ d }}" {% if filtre.tur == d %}selected{% endif %}>{{ e }}</option>{% endfor %}
+  </select>
+  <select name="fakulte" aria-label="Birim">
+    <option value="">Tüm birimler</option>
+    {% for f in fakulteler %}<option value="{{ f }}" {% if filtre.fakulte == f %}selected{% endif %}>{{ f }}</option>{% endfor %}
+  </select>
+  <button class="dugme" type="submit">Ara</button>
+  {% if filtre.q or filtre.tur or filtre.fakulte %}<a class="temizle" href="?">Temizle</a>{% endif %}
+</form>
+
+<p class="sonuc-sayisi">{{ toplam }} ilan</p>
+
+<div class="kartlar">
+  {% for ilan in sayfa %}
+    {% include "ilanlar/_kart.html" %}
+  {% empty %}
+    <div class="bos">
+      {% if aktif_sayfa == 'aktif' %}Şu an aktif ilan bulunmuyor.{% else %}Arşivde ilan bulunmuyor.{% endif %}
+    </div>
+  {% endfor %}
+</div>
+
+{% if sayfa.has_other_pages %}
+<nav class="sayfalama">
+  {% if sayfa.has_previous %}<a href="?{% if filtre.q %}q={{ filtre.q|urlencode }}&{% endif %}tur={{ filtre.tur }}&fakulte={{ filtre.fakulte|urlencode }}&sayfa={{ sayfa.previous_page_number }}">‹ Önceki</a>{% endif %}
+  <span>{{ sayfa.number }} / {{ sayfa.paginator.num_pages }}</span>
+  {% if sayfa.has_next %}<a href="?{% if filtre.q %}q={{ filtre.q|urlencode }}&{% endif %}tur={{ filtre.tur }}&fakulte={{ filtre.fakulte|urlencode }}&sayfa={{ sayfa.next_page_number }}">Sonraki ›</a>{% endif %}
+</nav>
+{% endif %}
+{% endblock %}

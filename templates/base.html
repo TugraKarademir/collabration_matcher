@@ -1,0 +1,48 @@
+{% load static %}<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}{{ SITE_ADI }}{% endblock %} · {{ KURUM_ADI }}</title>
+  <link rel="stylesheet" href="{% static 'css/site.css' %}">
+</head>
+<body>
+<header class="ust">
+  <div class="kap ust-ic">
+    <a class="logo" href="{% url 'aktif_ilanlar' %}">
+      <span class="logo-isaret">⇄</span>
+      <span><strong>{{ SITE_ADI }}</strong><small>{{ KURUM_ADI }}</small></span>
+    </a>
+    <nav class="menu">
+      <a href="{% url 'aktif_ilanlar' %}" class="{% if aktif_sayfa == 'aktif' %}secili{% endif %}">Aktif İlanlar</a>
+      <a href="{% url 'arsiv' %}" class="{% if aktif_sayfa == 'arsiv' %}secili{% endif %}">Tamamlananlar</a>
+      <a href="{% url 'hakkinda' %}">Nasıl Çalışır?</a>
+      {% if user.is_authenticated %}
+        <a href="{% url 'panel' %}" class="dugme dugme-kucuk">Panelim</a>
+        <form method="post" action="{% url 'cikis' %}" class="satir-ici">{% csrf_token %}
+          <button class="bag-dugme" type="submit">Çıkış</button>
+        </form>
+      {% else %}
+        <a href="{% url 'giris' %}" class="dugme dugme-kucuk">Akademisyen Girişi</a>
+      {% endif %}
+    </nav>
+  </div>
+</header>
+
+<main class="kap">
+  {% if messages %}
+    <div class="mesajlar">
+      {% for m in messages %}<div class="mesaj mesaj-{{ m.tags }}">{{ m }}</div>{% endfor %}
+    </div>
+  {% endif %}
+  {% block icerik %}{% endblock %}
+</main>
+
+<footer class="alt">
+  <div class="kap">
+    © {% now "Y" %} {{ KURUM_ADI }} · İlanlar yayınlandıktan {{ ILAN_YAYIN_SURESI_GUN }} gün sonra otomatik olarak arşive taşınır.
+    · <a href="{% url 'hakkinda' %}#kvkk">KVKK Aydınlatma Metni</a>
+  </div>
+</footer>
+</body>
+</html>

@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}{% if yeni %}Yeni İlan{% else %}İlanı Düzenle{% endif %}{% endblock %}
+{% block icerik %}
+<p class="geri"><a href="{% url 'panel' %}">‹ Panele dön</a></p>
+<div class="form-kutu">
+  <h1>{% if yeni %}Yeni uzman ilanı{% else %}İlanı düzenle{% endif %}</h1>
+  <p class="soluk">Yayınlanan ilan {{ ILAN_YAYIN_SURESI_GUN }} gün boyunca giriş gerektirmeyen sayfada herkese açık görünür. Gizli veya yayımlanmamış sonuçları paylaşmayın.</p>
+  {% if form.non_field_errors %}<div class="mesaj mesaj-error">{{ form.non_field_errors }}</div>{% endif %}
+  <form method="post" novalidate>
+    {% csrf_token %}
+    {% include "panel/_form_alanlari.html" %}
+    <div class="form-dugmeler">
+      {% if yeni or ilan.durum == 'taslak' %}
+        <button class="dugme dugme-ikincil" type="submit" name="taslak">Taslak olarak kaydet</button>
+        <button class="dugme" type="submit" name="yayinla">Yayınla</button>
+      {% else %}
+        <button class="dugme" type="submit">Değişiklikleri kaydet</button>
+      {% endif %}
+    </div>
+  </form>
+</div>
+{% endblock %}

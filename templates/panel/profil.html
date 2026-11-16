@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Profilim{% endblock %}
+{% block icerik %}
+<p class="geri"><a href="{% url 'panel' %}">‹ Panele dön</a></p>
+<div class="form-kutu">
+  <h1>Profilim</h1>
+  <p class="soluk">Bu bilgiler ilanlarınızda ilan sahibi olarak görünür. Uzmanlık alanlarınız size uygun ilanları önermek için kullanılır.</p>
+  <form method="post" novalidate>
+    {% csrf_token %}
+    {% include "panel/_form_alanlari.html" %}
+    <div class="form-dugmeler"><button class="dugme" type="submit">Kaydet</button></div>
+  </form>
+</div>
+{% endblock %}

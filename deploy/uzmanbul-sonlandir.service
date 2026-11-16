@@ -1,0 +1,11 @@
+# /etc/systemd/system/uzmanbul-sonlandir.service
+# Süresi dolan ilanları arşive taşır (uzmanbul-sonlandir.timer tetikler).
+[Unit]
+Description=Uzman Bul - suresi dolan ilanlari sonlandir
+
+[Service]
+Type=oneshot
+User=uzmanbul
+WorkingDirectory=/opt/uzmanbul
+EnvironmentFile=/opt/uzmanbul/.env
+ExecStart=/opt/uzmanbul/venv/bin/python manage.py ilanlari_sonlandir

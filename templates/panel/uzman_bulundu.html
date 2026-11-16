@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Uzman bulundu{% endblock %}
+{% block icerik %}
+<p class="geri"><a href="{% url 'panel' %}">‹ Panele dön</a></p>
+<div class="form-kutu">
+  <h1>“{{ ilan.baslik }}” — uzman bulundu</h1>
+  <p class="soluk">İlan aktif sayfadan kaldırılıp “Tamamlananlar” sayfasına taşınacak.</p>
+  <form method="post">
+    {% csrf_token %}
+    {% include "panel/_form_alanlari.html" %}
+    <div class="form-dugmeler"><button class="dugme" type="submit">Onayla ve arşive taşı</button></div>
+  </form>
+</div>
+{% endblock %}

@@ -1,0 +1,20 @@
+<article class="kart">
+  <div class="kart-ust">
+    <span class="etiket etiket-{{ ilan.tur }}">{{ ilan.get_tur_display }}</span>
+    {% if ilan.aktif_mi %}
+      <span class="kalan">{% if ilan.kalan_gun <= 1 %}Son gün{% else %}{{ ilan.kalan_gun }} gün kaldı{% endif %}</span>
+    {% else %}
+      <span class="durum durum-{{ ilan.gercek_durum }}">{{ ilan.gercek_durum_etiketi }}</span>
+    {% endif %}
+  </div>
+  <h2><a href="{{ ilan.get_absolute_url }}">{{ ilan.baslik }}</a></h2>
+  <p class="aranan"><span>Aranan uzmanlık:</span> {{ ilan.aranan_uzmanlik }}</p>
+  <p class="ozet">{{ ilan.ozet|truncatewords:28 }}</p>
+  {% if ilan.anahtar_kelime_listesi %}
+    <div class="kelimeler">{% for k in ilan.anahtar_kelime_listesi|slice:":5" %}<span>{{ k }}</span>{% endfor %}</div>
+  {% endif %}
+  <div class="kart-alt">
+    <span class="sahip">{{ ilan.sahip_ad }}{% if ilan.sahip_bolum %} · {{ ilan.sahip_bolum }}{% endif %}</span>
+    <span class="tarih">{{ ilan.yayin_tarihi|date:"d.m.Y" }}</span>
+  </div>
+</article>

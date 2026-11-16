@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% block title %}Panelim{% endblock %}
+{% block icerik %}
+<div class="panel-bas">
+  <div>
+    <h1>Hoş geldiniz, {{ profil.tam_ad }}</h1>
+    <p class="soluk">{{ profil.bolum|default:"" }}{% if profil.fakulte %} · {{ profil.fakulte }}{% endif %}</p>
+  </div>
+  <div class="dugmeler">
+    <a class="dugme dugme-ikincil" href="{% url 'profil' %}">Profilim</a>
+    <a class="dugme" href="{% url 'ilan_yeni' %}">+ Yeni Uzman İlanı</a>
+  </div>
+</div>
+
+{% if profil_eksik %}
+  <div class="bilgi-kutu uyari">Profilinizde ad-soyad, fakülte veya bölüm bilgisi eksik. Bu bilgiler ilanlarınızda görünür. <a href="{% url 'profil' %}">Profili tamamla →</a></div>
+{% endif %}
+
+<h2>İlanlarım</h2>
+{% if ilanlar %}
+<div class="tablo-kap">
+<table class="tablo">
+  <thead><tr><th>Başlık</th><th>Tür</th><th>Durum</th><th>Bitiş</th><th>Görüntülenme</th><th>İşlemler</th></tr></thead>
+  <tbody>
+  {% for ilan in ilanlar %}
+    <tr>
+      <td><a href="{{ ilan.get_absolute_url }}">{{ ilan.baslik }}</a></td>
+      <td>{{ ilan.get_tur_display }}</td>
+      <td><span class="durum durum-{{ ilan.gercek_durum }}">{{ ilan.gercek_durum_etiketi }}</span></td>
+      <td>{% if ilan.aktif_mi %}{{ ilan.bitis_tarihi|date:"d.m.Y" }} <small>({{ ilan.kalan_gun }} gün)</small>{% elif ilan.kapanis_tarihi %}{{ ilan.kapanis_tarihi|date:"d.m.Y" }}{% else %}—{% endif %}</td>
+      <td>{{ ilan.goruntulenme }}</td>
+      <td class="islemler">
+        {% if ilan.gercek_durum == 'taslak' %}
+          <a href="{% url 'ilan_duzenle' ilan.pk %}">Düzenle</a>
+          <form method="post" action="{% url 'ilan_yayinla' ilan.pk %}">{% csrf_token %}<button class="bag-dugme yesil">Yayınla</button></form>
+          <form method="post" action="{% url 'ilan_kaldir' ilan.pk %}" onsubmit="return confirm('Taslak silinsin mi (kaldırıldı olarak işaretlenir)?')">{% csrf_token %}<button class="bag-dugme kirmizi">Sil</button></form>
+        {% elif ilan.gercek_durum == 'yayinda' %}
+          <a href="{% url 'ilan_duzenle' ilan.pk %}">Düzenle</a>
+          <a href="{% url 'ilan_uzman_bulundu' ilan.pk %}" class="yesil">Uzman bulundu</a>
+          <form method="post" action="{% url 'ilan_kaldir' ilan.pk %}" onsubmit="return confirm('İlan yayından kaldırılsın mı?')">{% csrf_token %}<button class="bag-dugme kirmizi">Yayından kaldır</button></form>
+        {% else %}
+          <form method="post" action="{% url 'ilan_kopyala' ilan.pk %}">{% csrf_token %}<button class="bag-dugme">Yeniden ilan aç</button></form>
+        {% endif %}
+      </td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% else %}
+  <div class="bos">Henüz ilanınız yok. <a href="{% url 'ilan_yeni' %}">İlk ilanınızı oluşturun →</a></div>
+{% endif %}
+
+<h2>Uzmanlığınıza uygun aktif ilanlar</h2>
+{% if oneriler %}
+  <div class="kartlar">{% for ilan in oneriler %}{% include "ilanlar/_kart.html" %}{% endfor %}</div>
+{% elif profil.uzmanlik_alanlari %}
+  <p class="soluk">Şu an uzmanlık alanlarınızla eşleşen aktif ilan yok.</p>
+{% else %}
+  <p class="soluk"><a href="{% url 'profil' %}">Profilinize uzmanlık alanlarınızı ekleyin</a>; size uygun ilanları burada önerelim.</p>
+{% endif %}
+{% endblock %}

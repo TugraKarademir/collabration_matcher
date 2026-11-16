@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Akademisyen Girişi{% endblock %}
+{% block icerik %}
+<div class="giris-kutu">
+  <h1>Akademisyen Girişi</h1>
+  <p class="soluk">İlan oluşturmak ve yönetmek için kurumsal hesabınızla giriş yapın. İlanları görüntülemek için giriş gerekmez.</p>
+
+  {% if OIDC_ENABLED %}
+    <a class="dugme tam ms" href="{% url 'oidc_authentication_init' %}">Microsoft (Kurumsal hesap) ile giriş yap</a>
+    <div class="ayrac"><span>veya</span></div>
+  {% endif %}
+
+  <form method="post">
+    {% csrf_token %}
+    {% if form.non_field_errors %}<div class="mesaj mesaj-error">Kullanıcı adı veya şifre hatalı.</div>{% endif %}
+    <label for="id_username">{% if LDAP_ENABLED %}Kurumsal kullanıcı adı veya e-posta{% else %}Kullanıcı adı{% endif %}</label>
+    <input id="id_username" name="username" type="text" autocomplete="username" required autofocus value="{{ form.username.value|default:'' }}">
+    <label for="id_password">Şifre</label>
+    <input id="id_password" name="password" type="password" autocomplete="current-password" required>
+    <input type="hidden" name="next" value="{{ next }}">
+    <button class="dugme tam" type="submit">Giriş yap</button>
+  </form>
+
+  {# ===== Kurumun dolduracağı alan: giriş bilgilendirmesi ve bağlantılar ===== #}
+  <div class="giris-bilgi">
+    <p>Şifrenizi unuttuysanız veya giriş yapamıyorsanız Bilgi İşlem Daire Başkanlığı ile iletişime geçin.</p>
+    <p><!-- Şifre sıfırlama / yardım bağlantıları buraya eklenecek --></p>
+  </div>
+</div>
+{% endblock %}

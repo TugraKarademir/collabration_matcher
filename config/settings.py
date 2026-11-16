@@ -1,0 +1,208 @@
+"""
+Uzman Bul - Akademik İşbirliği Platformu ayarları.
+
+Tüm ortam bağımlı değerler .env dosyasından okunur (bkz. .env.example).
+"""
+import os
+from pathlib import Path
+
+from dotenv import load_dotenv
+
+BASE_DIR = Path(__file__).resolve().parent.parent
+load_dotenv(BASE_DIR / ".env")
+
+
+def env(name, default=None):
+    return os.environ.get(name, default)
+
+
+def env_bool(name, default=False):
+    return str(env(name, default)).strip().lower() in ("1", "true", "yes", "evet", "on")
+
+
+def env_list(name, default=""):
+    return [x.strip() for x in str(env(name, default)).split(",") if x.strip()]
+
+
+SECRET_KEY = env("DJANGO_SECRET_KEY", "gelistirme-icin-guvensiz-anahtar")
+DEBUG = env_bool("DJANGO_DEBUG", False)
+ALLOWED_HOSTS = env_list("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1")
+CSRF_TRUSTED_ORIGINS = env_list("DJANGO_CSRF_TRUSTED_ORIGINS", "")
+
+# --- Uygulamaya özel ayarlar ---
+SITE_ADI = env("SITE_ADI", "Akademik İşbirliği - Uzman Bul")
+KURUM_ADI = env("KURUM_ADI", "Üniversitemiz")
+KURUM_EPOSTA_ALANI = env("KURUM_EPOSTA_ALANI", "")
+ILAN_YAYIN_SURESI_GUN = int(env("ILAN_YAYIN_SURESI_GUN", "30"))
+ARSIVDE_KALDIRILANLARI_GOSTER = env_bool("ARSIVDE_KALDIRILANLARI_GOSTER", False)
+
+LDAP_ENABLED = env_bool("LDAP_ENABLED", False)
+OIDC_ENABLED = env_bool("OIDC_ENABLED", False)
+
+INSTALLED_APPS = [
+    "django.contrib.admin",
+    "django.contrib.auth",
+    "django.contrib.contenttypes",
+    "django.contrib.sessions",
+    "django.contrib.messages",
+    "django.contrib.staticfiles",
+    "django.contrib.humanize",
+    "ilanlar",
+]
+
+MIDDLEWARE = [
+    "django.middleware.security.SecurityMiddleware",
+    "django.contrib.sessions.middleware.SessionMiddleware",
+    "django.middleware.locale.LocaleMiddleware",
+    "django.middleware.common.CommonMiddleware",
+    "django.middleware.csrf.CsrfViewMiddleware",
+    "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "django.contrib.messages.middleware.MessageMiddleware",
+    "django.middleware.clickjacking.XFrameOptionsMiddleware",
+]
+
+ROOT_URLCONF = "config.urls"
+
+TEMPLATES = [
+    {
+        "BACKEND": "django.template.backends.django.DjangoTemplates",
+        "DIRS": [BASE_DIR / "templates"],
+        "APP_DIRS": True,
+        "OPTIONS": {
+            "context_processors": [
+                "django.template.context_processors.request",
+                "django.contrib.auth.context_processors.auth",
+                "django.contrib.messages.context_processors.messages",
+                "ilanlar.context_processors.site_bilgisi",
+            ],
+        },
+    },
+]
+
+WSGI_APPLICATION = "config.wsgi.application"
+
+# --- Veritabanı: PostgreSQL (geliştirme için sqlite seçeneği) ---
+if env("DB_ENGINE", "postgresql") == "sqlite":
+    DATABASES = {
+        "default": {
+            "ENGINE": "django.db.backends.sqlite3",
+            "NAME": BASE_DIR / "db.sqlite3",
+        }
+    }
+else:
+    DATABASES = {
+        "default": {
+            "ENGINE": "django.db.backends.postgresql",
+            "NAME": env("DB_NAME", "uzmanbul"),
+            "USER": env("DB_USER", "uzmanbul"),
+            "PASSWORD": env("DB_PASSWORD", ""),
+            "HOST": env("DB_HOST", "127.0.0.1"),
+            "PORT": env("DB_PORT", "5432"),
+            "CONN_MAX_AGE": 60,
+        }
+    }
+
+DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+
+# --- Kimlik doğrulama ---
+# ModelBackend her zaman açık: yerel yönetici (createsuperuser) hesabı için.
+AUTHENTICATION_BACKENDS = ["django.contrib.auth.backends.ModelBackend"]
+
+if LDAP_ENABLED:
+    import ldap
+    from django_auth_ldap.config import ActiveDirectoryGroupType, LDAPSearch
+
+    AUTH_LDAP_SERVER_URI = env("LDAP_SERVER_URI")
+    AUTH_LDAP_BIND_DN = env("LDAP_BIND_DN", "")
+    AUTH_LDAP_BIND_PASSWORD = env("LDAP_BIND_PASSWORD", "")
+    AUTH_LDAP_START_TLS = env_bool("LDAP_START_TLS", False)
+    AUTH_LDAP_USER_SEARCH = LDAPSearch(
+        env("LDAP_USER_SEARCH_BASE"),
+        ldap.SCOPE_SUBTREE,
+        env("LDAP_USER_FILTER", "(sAMAccountName=%(user)s)"),
+    )
+    # AD özniteliklerinden kullanıcı bilgisi doldurma
+    AUTH_LDAP_USER_ATTR_MAP = {
+        "first_name": "givenName",
+        "last_name": "sn",
+        "email": "mail",
+    }
+    AUTH_LDAP_ALWAYS_UPDATE_USER = True
+    AUTH_LDAP_CONNECTION_OPTIONS = {
+        ldap.OPT_REFERRALS: 0,  # Active Directory için gerekli
+        ldap.OPT_NETWORK_TIMEOUT: 10,
+    }
+    if env("LDAP_CA_CERT_FILE"):
+        AUTH_LDAP_GLOBAL_OPTIONS = {ldap.OPT_X_TLS_CACERTFILE: env("LDAP_CA_CERT_FILE")}
+    if env("LDAP_REQUIRE_GROUP"):
+        AUTH_LDAP_GROUP_SEARCH = LDAPSearch(
+            env("LDAP_USER_SEARCH_BASE"), ldap.SCOPE_SUBTREE, "(objectClass=group)"
+        )
+        AUTH_LDAP_GROUP_TYPE = ActiveDirectoryGroupType()
+        AUTH_LDAP_REQUIRE_GROUP = env("LDAP_REQUIRE_GROUP")
+    AUTHENTICATION_BACKENDS.insert(0, "ilanlar.auth.KurumLDAPBackend")
+
+if OIDC_ENABLED:
+    INSTALLED_APPS.append("mozilla_django_oidc")
+    _tenant = env("OIDC_TENANT_ID")
+    OIDC_RP_CLIENT_ID = env("OIDC_CLIENT_ID")
+    OIDC_RP_CLIENT_SECRET = env("OIDC_CLIENT_SECRET")
+    OIDC_RP_SIGN_ALGO = "RS256"
+    OIDC_RP_SCOPES = "openid email profile"
+    OIDC_OP_AUTHORIZATION_ENDPOINT = f"https://login.microsoftonline.com/{_tenant}/oauth2/v2.0/authorize"
+    OIDC_OP_TOKEN_ENDPOINT = f"https://login.microsoftonline.com/{_tenant}/oauth2/v2.0/token"
+    OIDC_OP_USER_ENDPOINT = "https://graph.microsoft.com/oidc/userinfo"
+    OIDC_OP_JWKS_ENDPOINT = f"https://login.microsoftonline.com/{_tenant}/discovery/v2.0/keys"
+    AUTHENTICATION_BACKENDS.insert(0, "ilanlar.auth.KurumOIDCBackend")
+
+LOGIN_URL = "giris"
+LOGIN_REDIRECT_URL = "panel"
+LOGOUT_REDIRECT_URL = "aktif_ilanlar"
+
+AUTH_PASSWORD_VALIDATORS = [
+    {"NAME": "django.contrib.auth.password_validation.MinimumLengthValidator"},
+]
+
+# --- Yerelleştirme ---
+LANGUAGE_CODE = "tr"
+TIME_ZONE = "Europe/Istanbul"
+USE_I18N = True
+USE_TZ = True
+
+# --- Statik dosyalar ---
+STATIC_URL = "/static/"
+STATICFILES_DIRS = [BASE_DIR / "static"]
+STATIC_ROOT = BASE_DIR / "staticfiles"
+
+# --- E-posta ---
+EMAIL_BACKEND = (
+    "django.core.mail.backends.console.EmailBackend"
+    if DEBUG or not env("EMAIL_HOST_USER")
+    else "django.core.mail.backends.smtp.EmailBackend"
+)
+EMAIL_HOST = env("EMAIL_HOST", "localhost")
+EMAIL_PORT = int(env("EMAIL_PORT", "587"))
+EMAIL_HOST_USER = env("EMAIL_HOST_USER", "")
+EMAIL_HOST_PASSWORD = env("EMAIL_HOST_PASSWORD", "")
+EMAIL_USE_TLS = env_bool("EMAIL_USE_TLS", True)
+DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", "uzmanbul@localhost")
+
+# --- Üretim güvenliği ---
+if not DEBUG:
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    SECURE_CONTENT_TYPE_NOSNIFF = True
+    SECURE_REFERRER_POLICY = "same-origin"
+
+SESSION_COOKIE_AGE = 60 * 60 * 8  # 8 saat
+
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "handlers": {"console": {"class": "logging.StreamHandler"}},
+    "loggers": {
+        "django_auth_ldap": {"handlers": ["console"], "level": "INFO"},
+        "ilanlar": {"handlers": ["console"], "level": "INFO"},
+    },
+}

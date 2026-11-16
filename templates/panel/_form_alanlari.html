@@ -1,0 +1,12 @@
+{% for alan in form %}
+  <div class="alan {% if alan.field.widget.input_type == 'checkbox' %}alan-onay{% endif %} {% if alan.errors %}hatali{% endif %}">
+    {% if alan.field.widget.input_type == 'checkbox' %}
+      <label>{{ alan }} {{ alan.label }}</label>
+    {% else %}
+      <label for="{{ alan.id_for_label }}">{{ alan.label }}{% if alan.field.required %} <span class="zorunlu">*</span>{% endif %}</label>
+      {{ alan }}
+    {% endif %}
+    {% if alan.help_text %}<small class="yardim">{{ alan.help_text }}</small>{% endif %}
+    {% for h in alan.errors %}<small class="hata">{{ h }}</small>{% endfor %}
+  </div>
+{% endfor %}

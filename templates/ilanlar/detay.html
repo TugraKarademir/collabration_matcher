@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block title %}{{ ilan.baslik }}{% endblock %}
+{% block icerik %}
+<p class="geri"><a href="{% if ilan.aktif_mi %}{% url 'aktif_ilanlar' %}{% else %}{% url 'arsiv' %}{% endif %}">‹ Listeye dön</a></p>
+
+<div class="detay">
+  <article class="detay-ana">
+    <div class="kart-ust">
+      <span class="etiket etiket-{{ ilan.tur }}">{{ ilan.get_tur_display }}</span>
+      <span class="durum durum-{{ ilan.gercek_durum }}">{{ ilan.gercek_durum_etiketi }}</span>
+    </div>
+    <h1>{{ ilan.baslik }}</h1>
+
+    {% if ilan.gercek_durum == 'uzman_bulundu' and ilan.kapanis_notu %}
+      <div class="bilgi-kutu basari">✔ {{ ilan.kapanis_notu }}</div>
+    {% elif not ilan.aktif_mi and ilan.gercek_durum != 'taslak' %}
+      <div class="bilgi-kutu">Bu ilan artık yayında değil. Yine de ilgileniyorsanız ilan sahibine ulaşabilirsiniz.</div>
+    {% endif %}
+
+    <h3>Aranan uzmanlık</h3>
+    <p class="vurgu">{{ ilan.aranan_uzmanlik }}</p>
+
+    <h3>Çalışma hakkında</h3>
+    <p>{{ ilan.ozet|linebreaksbr }}</p>
+
+    <h3>Uzmandan beklenen katkı</h3>
+    <p>{{ ilan.beklenen_katki|linebreaksbr }}</p>
+
+    {% if ilan.anahtar_kelime_listesi %}
+      <div class="kelimeler">{% for k in ilan.anahtar_kelime_listesi %}<a href="{% url 'aktif_ilanlar' %}?q={{ k|urlencode }}">{{ k }}</a>{% endfor %}</div>
+    {% endif %}
+  </article>
+
+  <aside class="detay-yan">
+    <div class="kutu">
+      <h3>İlan sahibi</h3>
+      <p class="sahip-ad">{{ ilan.sahip_ad }}</p>
+      {% if ilan.sahip_bolum %}<p>{{ ilan.sahip_bolum }}</p>{% endif %}
+      {% if ilan.sahip_fakulte %}<p class="soluk">{{ ilan.sahip_fakulte }}</p>{% endif %}
+      {% if ilan.sahibi.profil.akademik_profil_url %}<p><a href="{{ ilan.sahibi.profil.akademik_profil_url }}" target="_blank" rel="noopener">Akademik profil ↗</a></p>{% endif %}
+      <hr>
+      <a class="dugme tam" href="mailto:{{ ilan.iletisim_eposta }}?subject={{ 'Uzman Bul ilanı: '|urlencode }}{{ ilan.baslik|urlencode }}">✉ E-posta ile iletişime geç</a>
+      <p class="eposta">{{ ilan.iletisim_eposta }}</p>
+      {% if ilan.telefon_goster and ilan.iletisim_telefon %}
+        <a class="dugme dugme-ikincil tam" href="tel:{{ ilan.iletisim_telefon }}">☎ {{ ilan.iletisim_telefon }}</a>
+      {% endif %}
+    </div>
+    <div class="kutu">
+      <dl class="ozellik">
+        <dt>Aranan kişi</dt><dd>{{ ilan.aranan_kisi_sayisi }}</dd>
+        <dt>Çalışma şekli</dt><dd>{{ ilan.get_calisma_yontemi_display }}</dd>
+        {% if ilan.hedef %}<dt>Hedef</dt><dd>{{ ilan.hedef }}</dd>{% endif %}
+        {% if ilan.hedef_tarih %}<dt>Hedef tarih</dt><dd>{{ ilan.hedef_tarih|date:"d.m.Y" }}</dd>{% endif %}
+        <dt>Kurum dışı</dt><dd>{% if ilan.kurum_disi_kabul %}Başvurabilir{% else %}Yalnızca kurum içi{% endif %}</dd>
+        {% if ilan.yayin_tarihi %}<dt>Yayın</dt><dd>{{ ilan.yayin_tarihi|date:"d.m.Y" }}</dd>{% endif %}
+        {% if ilan.aktif_mi %}<dt>Bitiş</dt><dd>{{ ilan.bitis_tarihi|date:"d.m.Y" }} ({{ ilan.kalan_gun }} gün)</dd>{% endif %}
+        <dt>Görüntülenme</dt><dd>{{ ilan.goruntulenme }}</dd>
+      </dl>
+    </div>
+    {% if sahibi_mi %}
+      <div class="kutu"><a class="dugme dugme-ikincil tam" href="{% url 'panel' %}">Panelde yönet</a></div>
+    {% endif %}
+  </aside>
+</div>
+{% endblock %}
