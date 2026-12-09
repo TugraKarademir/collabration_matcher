@@ -17,6 +17,7 @@ def site_bilgisi(request):
         "ILAN_YAYIN_SURESI_GUN": settings.ILAN_YAYIN_SURESI_GUN,
         "LDAP_ENABLED": settings.LDAP_ENABLED or settings.AUTHAPI_ENABLED,
         "OIDC_ENABLED": settings.OIDC_ENABLED,
+        "DIS_KAYIT_ACIK": settings.DIS_KAYIT_ACIK,
         "ONAM_PENCERESI": onam_penceresi,
         "ONAM_ETIKETI": ONAM_ETIKETI,
     }

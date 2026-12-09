@@ -8,7 +8,7 @@
     {% endif %}
   </div>
   <h2><a href="{{ ilan.get_absolute_url }}">{{ ilan.baslik }}</a></h2>
-  <p class="sahip-satir">{{ ilan.sahip_ad }}{% if ilan.sahip_bolum %} · {{ ilan.sahip_bolum }}{% endif %}</p>
+  <p class="sahip-satir">{{ ilan.sahip_ad }}{% if ilan.sahip_bolum %} · {{ ilan.sahip_bolum }}{% endif %}{% if ilan.sahip_program %} · {{ ilan.sahip_program }}{% endif %}</p>
 
   <div class="kart-bolum">
     <h4>Çalışmanın kısa açıklaması</h4>
@@ -25,10 +25,10 @@
 
   <div class="kart-dugmeler">
     <a class="dugme dugme-ikincil" href="{{ ilan.get_absolute_url }}">Detayları gör</a>
-    <a class="dugme" href="mailto:{{ ilan.iletisim_eposta }}?subject={{ 'Uzman Bul ilanı: '|urlencode }}{{ ilan.baslik|urlencode }}">✉ İletişime geç</a>
+    <a class="dugme" href="mailto:{{ ilan.iletisim_eposta }}?subject={{ 'Araştırma kümesi ilanı: '|urlencode }}{{ ilan.baslik|urlencode }}">✉ İletişime geç</a>
   </div>
   <div class="kart-alt">
-    <span>{{ ilan.sahip_fakulte }}</span>
+    <span>{% if ilan.sahip_universite and ilan.sahip_universite != KURUM_ADI %}{{ ilan.sahip_universite }}{% if ilan.sahip_fakulte %} · {% endif %}{% endif %}{{ ilan.sahip_fakulte }}</span>
     <span class="tarih">{{ ilan.yayin_tarihi|date:"d.m.Y" }}</span>
   </div>
 </article>

@@ -1,7 +1,7 @@
 # /etc/systemd/system/uzmanbul-sonlandir.service
 # Süresi dolan ilanları arşive taşır (uzmanbul-sonlandir.timer tetikler).
 [Unit]
-Description=Uzman Bul - suresi dolan ilanlari sonlandir
+Description=Arastirma Kumeleri - suresi dolan ilanlari sonlandir
 
 [Service]
 Type=oneshot

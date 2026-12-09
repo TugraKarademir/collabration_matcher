@@ -17,6 +17,7 @@ class Profil(models.Model):
         LDAP = "ldap", "Kurumsal dizin (LDAP)"
         MICROSOFT = "microsoft", "Microsoft Entra ID"
         ELLE = "elle", "Yönetici tarafından eklendi"
+        DIS_KAYIT = "dis_kayit", "Kurum dışı (kendi kaydı)"
 
     kullanici = models.OneToOneField(
         settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="profil"
@@ -25,8 +26,18 @@ class Profil(models.Model):
     kaynak = models.CharField("Hesap kaynağı", max_length=20, choices=Kaynak.choices, default=Kaynak.ELLE)
     onam_tarihi = models.DateTimeField("Onam tarihi", null=True, blank=True)
     onam_surumu = models.PositiveSmallIntegerField("Onam metni sürümü", default=0)
+    universite = models.CharField(
+        "Üniversite", max_length=200, blank=True,
+        help_text="Kurum içi hocalarda boş bırakılır (kurum adı kullanılır).",
+    )
     fakulte = models.CharField("Fakülte / Enstitü / YO", max_length=150, blank=True)
     bolum = models.CharField("Bölüm / Anabilim Dalı", max_length=150, blank=True)
+    program = models.CharField("Program / Bilim Dalı", max_length=150, blank=True)
+    eposta_dogrulama_tarihi = models.DateTimeField("E-posta doğrulama tarihi", null=True, blank=True)
+    yayin_onay_tarihi = models.DateTimeField(
+        "Yayın yetkisi verilme tarihi", null=True, blank=True,
+        help_text="Yalnızca DIS_KAYIT_YONETICI_ONAYI açıksa kurum dışı katılımcılar için gereklidir.",
+    )
     telefon = models.CharField("Telefon", max_length=40, blank=True)
     uzmanlik_alanlari = models.TextField(
         "Uzmanlık alanlarım",
@@ -49,6 +60,24 @@ class Profil(models.Model):
     def tam_ad(self):
         ad = self.kullanici.get_full_name() or self.kullanici.username
         return f"{self.unvan} {ad}".strip()
+
+    @property
+    def dis_katilimci(self):
+        """Kurum dışından kendi kaydını yapan akademisyen. Kimlik ve kurum bilgileri
+        kayıtta girilir ve sonradan hoca tarafından değiştirilemez."""
+        return self.kaynak == self.Kaynak.DIS_KAYIT
+
+    @property
+    def yayin_yetkisi_var(self):
+        if not self.dis_katilimci:
+            return True
+        if not self.eposta_dogrulama_tarihi:
+            return False
+        return bool(self.yayin_onay_tarihi) or not settings.DIS_KAYIT_YONETICI_ONAYI
+
+    @property
+    def universite_adi(self):
+        return self.universite or settings.KURUM_ADI
 
     @property
     def onam_gecerli(self):
@@ -154,6 +183,8 @@ class Ilan(models.Model):
     sahip_ad = models.CharField(max_length=200, editable=False, blank=True)
     sahip_fakulte = models.CharField(max_length=150, editable=False, blank=True)
     sahip_bolum = models.CharField(max_length=150, editable=False, blank=True)
+    sahip_universite = models.CharField(max_length=200, editable=False, blank=True)
+    sahip_program = models.CharField(max_length=150, editable=False, blank=True)
 
     durum = models.CharField(max_length=20, choices=Durum.choices, default=Durum.TASLAK, db_index=True)
     olusturma_tarihi = models.DateTimeField(auto_now_add=True)
@@ -187,8 +218,14 @@ class Ilan(models.Model):
         self.sahip_ad = profil.tam_ad if profil else (self.sahibi.get_full_name() or self.sahibi.username)
         self.sahip_fakulte = profil.fakulte if profil else ""
         self.sahip_bolum = profil.bolum if profil else ""
-        if self.sahibi.email:  # iletişim e-postası her zaman kurumsal adres (LDAP)
+        self.sahip_universite = profil.universite_adi if profil else settings.KURUM_ADI
+        self.sahip_program = profil.program if profil else ""
+        if self.sahibi.email:  # iletişim e-postası her zaman kayıtlı adres (LDAP / doğrulanmış e-posta)
             self.iletisim_eposta = self.sahibi.email
+        if profil and profil.dis_katilimci:
+            # Kurum dışı katılımcı: kayıtta verilen telefon ilanda sabit olarak yer alır
+            self.iletisim_telefon = profil.telefon
+            self.telefon_goster = True
 
     def yayinla(self):
         simdi = timezone.now()
@@ -236,3 +273,36 @@ class Ilan(models.Model):
 
     def anahtar_kelime_listesi(self):
         return [x.strip() for x in self.anahtar_kelimeler.split(",") if x.strip()]
+
+
+class GuvenlikKaydi(models.Model):
+    """Güvenlik/denetim günlüğü: kayıt, doğrulama, giriş ve yayın olayları.
+    Hız sınırlaması (aynı IP'den çok sayıda deneme) da bu kayıtlar üzerinden yapılır;
+    böylece birden fazla Gunicorn işçisinde de doğru çalışır."""
+
+    class Olay(models.TextChoices):
+        KAYIT = "kayit", "Kurum dışı kayıt"
+        KAYIT_REDDI = "kayit_reddi", "Kayıt reddedildi"
+        DOGRULAMA = "dogrulama", "E-posta doğrulandı"
+        DOGRULAMA_HATA = "dogrulama_hata", "Geçersiz doğrulama bağlantısı"
+        DOGRULAMA_TEKRAR = "dogrulama_tekrar", "Doğrulama e-postası yeniden istendi"
+        GIRIS = "giris", "Başarılı giriş"
+        GIRIS_HATA = "giris_hata", "Başarısız giriş"
+        YAYIN = "yayin", "İlan yayınlandı (kurum dışı)"
+
+    olay = models.CharField(max_length=30, choices=Olay.choices, db_index=True)
+    tarih = models.DateTimeField(auto_now_add=True, db_index=True)
+    ip = models.GenericIPAddressField("IP adresi", null=True, blank=True)
+    eposta = models.CharField("E-posta / kullanıcı adı", max_length=254, blank=True, db_index=True)
+    kullanici = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
+    aciklama = models.CharField(max_length=300, blank=True)
+
+    class Meta:
+        verbose_name = "Güvenlik kaydı"
+        verbose_name_plural = "Güvenlik kayıtları"
+        ordering = ["-tarih"]
+
+    def __str__(self):
+        return f"{self.get_olay_display()} · {self.eposta}"

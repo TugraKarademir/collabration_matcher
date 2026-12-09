@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}Kaydınız alındı{% endblock %}
+{% block icerik %}
+<div class="giris-kutu">
+  <h1>Kaydınız alındı</h1>
+  <p>{% if eposta %}<strong>{{ eposta }}</strong> adresine{% else %}E-posta adresinize{% endif %} bir doğrulama bağlantısı gönderdik.</p>
+  <p>Hesabınızı etkinleştirmek için e-postadaki bağlantıya tıklayın. Bağlantı yalnızca bir kez kullanılabilir ve süresi sınırlıdır. Doğrulamadan giriş yapamaz ve ilan veremezsiniz.</p>
+  <p class="soluk">E-posta birkaç dakika içinde gelmezse istenmeyen (spam) klasörünüze bakın.</p>
+  <a class="dugme dugme-ikincil tam" href="{% url 'dogrulama_tekrar' %}">Doğrulama e-postasını yeniden gönder</a>
+</div>
+{% endblock %}

@@ -3,6 +3,8 @@ Süresi dolan ilanları 'Süresi doldu' durumuna alır (arşiv sayfasına düşe
 Linux'ta systemd timer veya cron ile saatlik çalıştırılır:
     python manage.py ilanlari_sonlandir
 İsteğe bağlı: --hatirlat ile bitimine 3 gün kalan ilan sahiplerine e-posta gönderir.
+Ayrıca DIS_KAYIT_DOGRULANMAYAN_SIL_GUN günden eski, e-postası doğrulanmamış kurum dışı
+kayıtları siler ve 1 yıldan eski güvenlik kayıtlarını temizler.
 """
 from datetime import timedelta
 
@@ -11,7 +13,9 @@ from django.core.mail import send_mail
 from django.core.management.base import BaseCommand
 from django.utils import timezone
 
-from ilanlar.models import Ilan
+from django.contrib.auth import get_user_model
+
+from ilanlar.models import GuvenlikKaydi, Ilan, Profil
 
 
 class Command(BaseCommand):
@@ -27,6 +31,15 @@ class Command(BaseCommand):
             durum=Ilan.Durum.SURESI_DOLDU, kapanis_tarihi=simdi
         )
         self.stdout.write(f"{sayi} ilanın süresi doldu ve arşive taşındı.")
+
+        eski = simdi - timedelta(days=settings.DIS_KAYIT_DOGRULANMAYAN_SIL_GUN)
+        silinen, _ = get_user_model().objects.filter(
+            is_active=False, date_joined__lt=eski, last_login__isnull=True,
+            profil__kaynak=Profil.Kaynak.DIS_KAYIT, profil__eposta_dogrulama_tarihi__isnull=True,
+        ).delete()
+        if silinen:
+            self.stdout.write(f"Doğrulanmamış kurum dışı kayıtlar silindi ({silinen} kayıt).")
+        GuvenlikKaydi.objects.filter(tarih__lt=simdi - timedelta(days=365)).delete()
 
         if opts["hatirlat"]:
             yakinda = Ilan.objects.aktif().filter(

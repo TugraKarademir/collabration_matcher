@@ -6,7 +6,7 @@ class IlanlarConfig(AppConfig):
     default_auto_field = "django.db.models.BigAutoField"
     name = "ilanlar"
     default = True
-    verbose_name = "Uzman Bul"
+    verbose_name = "Araştırma Kümeleri"
 
 
 class YonetimAdminConfig(admin_apps.AdminConfig):

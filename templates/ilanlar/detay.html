@@ -41,7 +41,7 @@
         <p class="soluk">{{ ilan.sahip_ad }} ile doğrudan iletişime geçin.</p>
       </div>
       <div class="dugmeler">
-        <a class="dugme" href="mailto:{{ ilan.iletisim_eposta }}?subject={{ 'Uzman Bul ilanı: '|urlencode }}{{ ilan.baslik|urlencode }}">✉ İletişime geç</a>
+        <a class="dugme" href="mailto:{{ ilan.iletisim_eposta }}?subject={{ 'Araştırma kümesi ilanı: '|urlencode }}{{ ilan.baslik|urlencode }}">✉ İletişime geç</a>
         {% if ilan.telefon_goster and ilan.iletisim_telefon %}<a class="dugme dugme-ikincil" href="tel:{{ ilan.iletisim_telefon }}">☎ Ara</a>{% endif %}
       </div>
     </div>
@@ -51,11 +51,13 @@
     <div class="kutu">
       <h3>İlan sahibi</h3>
       <p class="sahip-ad">{{ ilan.sahip_ad }}</p>
-      {% if ilan.sahip_bolum %}<p>{{ ilan.sahip_bolum }}</p>{% endif %}
+      {% if ilan.sahip_universite %}<p><strong>{{ ilan.sahip_universite }}</strong></p>{% endif %}
       {% if ilan.sahip_fakulte %}<p class="soluk">{{ ilan.sahip_fakulte }}</p>{% endif %}
+      {% if ilan.sahip_bolum %}<p>{{ ilan.sahip_bolum }}</p>{% endif %}
+      {% if ilan.sahip_program %}<p class="soluk">{{ ilan.sahip_program }}</p>{% endif %}
       {% if ilan.sahibi.profil.akademik_profil_url %}<p><a href="{{ ilan.sahibi.profil.akademik_profil_url }}" target="_blank" rel="noopener">Akademik profil ↗</a></p>{% endif %}
       <hr>
-      <a class="dugme tam" href="mailto:{{ ilan.iletisim_eposta }}?subject={{ 'Uzman Bul ilanı: '|urlencode }}{{ ilan.baslik|urlencode }}">✉ E-posta ile iletişime geç</a>
+      <a class="dugme tam" href="mailto:{{ ilan.iletisim_eposta }}?subject={{ 'Araştırma kümesi ilanı: '|urlencode }}{{ ilan.baslik|urlencode }}">✉ E-posta ile iletişime geç</a>
       <p class="eposta">{{ ilan.iletisim_eposta }}</p>
       {% if ilan.telefon_goster and ilan.iletisim_telefon %}
         <a class="dugme dugme-ikincil tam" href="tel:{{ ilan.iletisim_telefon }}">☎ {{ ilan.iletisim_telefon }}</a>

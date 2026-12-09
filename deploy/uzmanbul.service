@@ -1,6 +1,6 @@
 # /etc/systemd/system/uzmanbul.service
 [Unit]
-Description=Uzman Bul (Gunicorn)
+Description=Arastirma Kumeleri (Gunicorn)
 After=network.target postgresql.service
 
 [Service]

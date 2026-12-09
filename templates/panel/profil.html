@@ -13,8 +13,19 @@
     <dl class="ozellik">
       <dt>Ad Soyad</dt><dd>{{ user.get_full_name|default:user.username }}</dd>
       <dt>Kurumsal e-posta</dt><dd>{{ user.email|default:"—" }}</dd>
+      {% if profil.dis_katilimci %}
+        <dt>Telefon</dt><dd>{{ profil.telefon }}</dd>
+        <dt>Üniversite</dt><dd>{{ profil.universite }}</dd>
+        {% if profil.fakulte %}<dt>Fakülte</dt><dd>{{ profil.fakulte }}</dd>{% endif %}
+        <dt>Bölüm</dt><dd>{{ profil.bolum }}</dd>
+        <dt>Program</dt><dd>{{ profil.program }}</dd>
+      {% endif %}
     </dl>
-    <p class="yardim">🔒 Bu bilgiler kurumsal kullanıcı dizininden (LDAP) otomatik alınır ve buradan değiştirilemez. Hatalıysa Personel Daire Başkanlığı / Bilgi İşlem ile iletişime geçin.</p>
+    {% if profil.dis_katilimci %}
+      <p class="yardim">🔒 Bu bilgiler kayıt sırasında beyan ettiğiniz bilgilerdir; ilanlarınızda sabit olarak yer alır ve buradan değiştirilemez. Hatalıysa {{ KURUM_ADI }} ile iletişime geçin.</p>
+    {% else %}
+      <p class="yardim">🔒 Bu bilgiler kurumsal kullanıcı dizininden (LDAP) otomatik alınır ve buradan değiştirilemez. Hatalıysa Personel Daire Başkanlığı / Bilgi İşlem ile iletişime geçin.</p>
+    {% endif %}
   </div>
 
   <p class="soluk">Aşağıdaki bilgiler ilanlarınızda görünür. Uzmanlık alanlarınız size uygun ilanları önermek için kullanılır.</p>

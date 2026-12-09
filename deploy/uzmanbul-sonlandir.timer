@@ -1,6 +1,6 @@
 # /etc/systemd/system/uzmanbul-sonlandir.timer
 [Unit]
-Description=Uzman Bul - saatlik ilan suresi kontrolu
+Description=Arastirma Kumeleri - saatlik ilan suresi kontrolu
 
 [Timer]
 OnCalendar=hourly

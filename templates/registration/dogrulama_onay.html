@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}E-posta doğrulama{% endblock %}
+{% block icerik %}
+<div class="giris-kutu">
+  <h1>E-posta adresinizi doğrulayın</h1>
+  <p><strong>{{ kisi.email }}</strong> adresiyle yapılan kaydı tamamlamak için aşağıdaki düğmeye tıklayın.</p>
+  <form method="post">
+    {% csrf_token %}
+    <button class="dugme tam" type="submit">E-posta adresimi doğrula</button>
+  </form>
+</div>
+{% endblock %}

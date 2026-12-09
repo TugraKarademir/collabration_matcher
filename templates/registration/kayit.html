@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block title %}Kurum Dışı Katılımcı Kaydı{% endblock %}
+{% block icerik %}
+<p class="geri"><a href="{% url 'giris' %}">‹ Giriş sayfasına dön</a></p>
+<div class="form-kutu">
+  <h1>{{ KURUM_ADI }} dışından katılımcı kaydı</h1>
+  <p class="soluk">{{ KURUM_ADI }} personeli bu formu kullanmaz; kurumsal kullanıcı adı ve şifresiyle <a href="{% url 'giris' %}">giriş yapar</a>.</p>
+
+  <div class="bilgi-kutu uyari">
+    <strong>Lütfen dikkat:</strong>
+    <ul class="sade-liste">
+      <li>Yalnızca <strong>.edu.tr</strong> uzantılı üniversite e-posta adresiyle kayıt olunabilir.</li>
+      <li>Tüm alanlar (fakülte hariç) zorunludur. Unvan, ad, soyad, e-posta, telefon, üniversite, bölüm ve program bilgileriniz <strong>ilanlarınızda sabit olarak yer alır ve sonradan değiştirilemez</strong>. Lütfen dikkatle doldurun.</li>
+      <li>Kayıttan sonra e-posta adresinize bir doğrulama bağlantısı gönderilir. Doğrulamadan giriş yapamaz ve ilan veremezsiniz.</li>
+      <li>Kaydınız {{ KURUM_ADI }} ilgili birimine bildirilir. Gerçeğe aykırı bilgiyle açılan hesaplar kapatılır.</li>
+    </ul>
+  </div>
+
+  {% if sinir_asildi %}
+    <div class="mesaj mesaj-error">Bu bağlantıdan kısa sürede çok sayıda kayıt denemesi yapıldı. Lütfen bir saat sonra tekrar deneyin.</div>
+  {% endif %}
+  {% if form.non_field_errors %}<div class="mesaj mesaj-error">{{ form.non_field_errors|join:" " }}</div>{% endif %}
+
+  <form method="post" novalidate>
+    {% csrf_token %}
+    {% for alan in form %}
+      {% if alan.name == "web_sitesi" %}
+        <div class="gizli-alan" aria-hidden="true"><label for="{{ alan.id_for_label }}">{{ alan.label }}</label>{{ alan.as_widget }}</div>
+      {% elif alan.name == "onam" %}
+        <details class="onam-detay">
+          <summary>Aydınlatma ve açık rıza (onam) metnini okuyun</summary>
+          <div class="onam-pencere-metin">{% include "onam_metni.html" %}</div>
+        </details>
+        <div class="alan alan-onay {% if alan.errors %}hatali{% endif %}">
+          <label>{{ alan }} {{ alan.label }}</label>
+          {% for h in alan.errors %}<small class="hata">{{ h }}</small>{% endfor %}
+        </div>
+      {% elif alan.field.widget.input_type == "checkbox" %}
+        <div class="alan alan-onay {% if alan.errors %}hatali{% endif %}">
+          <label>{{ alan }} {{ alan.label }}</label>
+          {% for h in alan.errors %}<small class="hata">{{ h }}</small>{% endfor %}
+        </div>
+      {% else %}
+        <div class="alan {% if alan.errors %}hatali{% endif %}">
+          <label for="{{ alan.id_for_label }}">{{ alan.label }}{% if alan.field.required %} <span class="zorunlu">*</span>{% endif %}</label>
+          {{ alan }}
+          {% if alan.help_text %}<small class="yardim">{{ alan.help_text }}</small>{% endif %}
+          {% for h in alan.errors %}<small class="hata">{{ h }}</small>{% endfor %}
+        </div>
+      {% endif %}
+    {% endfor %}
+    <div class="form-dugmeler"><button class="dugme" type="submit">Kayıt ol</button></div>
+  </form>
+</div>
+{% endblock %}
