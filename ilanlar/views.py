@@ -1,18 +1,29 @@
 from functools import reduce, wraps
 from operator import or_
 
+from django.conf import settings
 from django.contrib import messages
+from django.contrib.auth import get_user_model
 from django.contrib.auth import views as auth_views
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
+from django.db import transaction
 from django.db.models import F, Q
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
-from django.utils.http import url_has_allowed_host_and_scheme
+from django.utils import timezone
+from django.utils.encoding import force_str
+from django.utils.http import url_has_allowed_host_and_scheme, urlsafe_base64_decode
+from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST
 
-from .forms import IlanForm, KapatForm, OnamFormu, ProfilForm
-from .models import Ilan, Profil
+from . import guvenlik
+from .forms import (
+    DisKayitFormu, DisProfilForm, DogrulamaTekrarFormu, IlanForm, KapatForm, OnamFormu, ProfilForm,
+)
+from .models import GuvenlikKaydi, Ilan, Profil
+
+Olay = GuvenlikKaydi.Olay
 
 ARAMA_ALANLARI = ["baslik", "ozet", "aranan_uzmanlik", "anahtar_kelimeler", "sahip_ad", "sahip_bolum", "hedef"]
 
@@ -88,10 +99,147 @@ def _profil(user):
 
 
 class GirisView(auth_views.LoginView):
-    """Kullanıcı adı + şifre. Onam, girişten sonra açılır pencere olarak sorulur."""
+    """Kullanıcı adı + şifre. Onam, girişten sonra açılır pencere olarak sorulur.
+    Hatalı denemeler günlüğe yazılır; çok sayıda hatalı denemede giriş geçici olarak kilitlenir."""
 
     template_name = "registration/giris.html"
     redirect_authenticated_user = True
+
+    def _kullanici_adi(self):
+        kad = (self.request.POST.get("username") or "").strip()
+        return kad.lower() if "@" in kad else kad
+
+    def get_form_kwargs(self):
+        kwargs = super().get_form_kwargs()
+        if "data" in kwargs:
+            veri = kwargs["data"].copy()
+            veri["username"] = self._kullanici_adi()
+            kwargs["data"] = veri
+        return kwargs
+
+    def post(self, request, *args, **kwargs):
+        if guvenlik.giris_kilitli_mi(request, self._kullanici_adi()):
+            form = self.get_form()
+            return self.render_to_response(self.get_context_data(form=form, kilitli=True))
+        return super().post(request, *args, **kwargs)
+
+    def form_valid(self, form):
+        guvenlik.kaydet(self.request, Olay.GIRIS, form.get_user().get_username(), form.get_user())
+        return super().form_valid(form)
+
+    def form_invalid(self, form):
+        kad = self._kullanici_adi()
+        guvenlik.kaydet(self.request, Olay.GIRIS_HATA, kad)
+        dogrulanmamis = False
+        u = get_user_model().objects.filter(username__iexact=kad, is_active=False).select_related("profil").first()
+        p = getattr(u, "profil", None) if u else None
+        if p and p.dis_katilimci and not p.eposta_dogrulama_tarihi and u.check_password(self.request.POST.get("password", "")):
+            dogrulanmamis = True  # yalnızca şifre doğruysa söylenir (hesap varlığı sızdırılmaz)
+        return self.render_to_response(self.get_context_data(form=form, dogrulanmamis=dogrulanmamis))
+
+
+# ---------------- Kurum dışı katılımcı kaydı ----------------
+
+def _dis_kayit_acik():
+    if not settings.DIS_KAYIT_ACIK:
+        raise Http404
+
+
+@never_cache
+def kayit(request):
+    """Kurum dışından akademisyen kaydı: .edu.tr zorunlu, e-posta doğrulanana kadar hesap pasif."""
+    _dis_kayit_acik()
+    if request.user.is_authenticated:
+        return redirect("panel")
+    sinir_asildi = False
+    if request.method == "POST":
+        form = DisKayitFormu(request.POST)
+        if guvenlik.kayit_siniri_asildi_mi(request):
+            sinir_asildi = True
+        elif form.is_valid():
+            d = form.cleaned_data
+            with transaction.atomic():
+                user = get_user_model().objects.create_user(
+                    username=d["eposta"], email=d["eposta"], password=d["sifre1"],
+                    first_name=d["ad"], last_name=d["soyad"], is_active=False,
+                )
+                Profil.objects.create(
+                    kullanici=user, kaynak=Profil.Kaynak.DIS_KAYIT, unvan=d["unvan"], telefon=d["telefon"],
+                    universite=d["universite"], fakulte=d["fakulte"], bolum=d["bolum"], program=d["program"],
+                    onam_tarihi=timezone.now(), onam_surumu=settings.ONAM_SURUMU,
+                )
+                guvenlik.kaydet(request, Olay.KAYIT, user.email, user, d["universite"])
+            try:
+                guvenlik.dogrulama_epostasi_gonder(request, user)
+            except Exception:  # SMTP hatasında kayıt silinmez; kullanıcı yeniden isteyebilir
+                guvenlik.log.exception("Doğrulama e-postası gönderilemedi: %s", user.email)
+            guvenlik.yeni_kayit_bildir(request, user)
+            request.session["kayit_eposta"] = user.email
+            return redirect("kayit_tamam")
+        else:
+            guvenlik.kaydet(request, Olay.KAYIT_REDDI, request.POST.get("eposta", ""),
+                            aciklama=", ".join(form.errors.keys()))
+    else:
+        form = DisKayitFormu()
+    return render(request, "registration/kayit.html", {"form": form, "sinir_asildi": sinir_asildi, "dis_kayit": True})
+
+
+def kayit_tamam(request):
+    _dis_kayit_acik()
+    return render(request, "registration/kayit_tamam.html", {"eposta": request.session.get("kayit_eposta", "")})
+
+
+@never_cache
+def kayit_dogrula(request, uidb64, token):
+    _dis_kayit_acik()
+    try:
+        uid = force_str(urlsafe_base64_decode(uidb64))
+        user = get_user_model().objects.select_related("profil").get(pk=uid)
+    except (TypeError, ValueError, OverflowError, get_user_model().DoesNotExist):
+        user = None
+    profil = getattr(user, "profil", None) if user else None
+    if user and profil and profil.dis_katilimci and profil.eposta_dogrulama_tarihi:
+        messages.info(request, "E-posta adresiniz zaten doğrulanmış. Giriş yapabilirsiniz.")
+        return redirect("giris")
+    if user is None or profil is None or not profil.dis_katilimci or not guvenlik.dogrulama_token.check_token(user, token):
+        guvenlik.kaydet(request, Olay.DOGRULAMA_HATA, getattr(user, "email", ""))
+        return render(request, "registration/dogrulama_hata.html", status=400)
+    if request.method != "POST":
+        # E-posta güvenlik tarayıcıları bağlantıyı önceden açabildiği için doğrulama bir düğmeyle yapılır
+        return render(request, "registration/dogrulama_onay.html", {"kisi": user})
+    user.is_active = True
+    user.save(update_fields=["is_active"])
+    profil.eposta_dogrulama_tarihi = timezone.now()
+    profil.save(update_fields=["eposta_dogrulama_tarihi"])
+    guvenlik.kaydet(request, Olay.DOGRULAMA, user.email, user)
+    messages.success(request, "E-posta adresiniz doğrulandı. Artık giriş yapabilirsiniz.")
+    return redirect("giris")
+
+
+@never_cache
+def dogrulama_tekrar(request):
+    _dis_kayit_acik()
+    if request.method == "POST":
+        form = DogrulamaTekrarFormu(request.POST)
+        if form.is_valid():
+            eposta = form.cleaned_data["eposta"].lower()
+            if not guvenlik.dogrulama_tekrar_siniri_asildi_mi(request, eposta):
+                guvenlik.kaydet(request, Olay.DOGRULAMA_TEKRAR, eposta)
+                user = get_user_model().objects.filter(
+                    email__iexact=eposta, is_active=False, profil__kaynak=Profil.Kaynak.DIS_KAYIT,
+                    profil__eposta_dogrulama_tarihi__isnull=True,
+                ).first()
+                if user:
+                    try:
+                        guvenlik.dogrulama_epostasi_gonder(request, user)
+                    except Exception:
+                        guvenlik.log.exception("Doğrulama e-postası gönderilemedi: %s", eposta)
+            # Hesabın varlığı sızdırılmaz: her durumda aynı mesaj
+            messages.info(request, "Bu adresle doğrulanmamış bir kayıt varsa yeni doğrulama bağlantısı gönderildi.")
+            return redirect("giris")
+    else:
+        form = DogrulamaTekrarFormu()
+    return render(request, "registration/dogrulama_tekrar.html", {"form": form})
 
 
 @login_required
@@ -130,6 +278,21 @@ def _kendi_ilani(request, pk):
     return get_object_or_404(Ilan, pk=pk, sahibi=request.user)
 
 
+def _yayinla(request, ilan):
+    """Yayın yetkisini kontrol ederek yayınlar. Kurum dışı katılımcı yayınlarsa bildirim gider."""
+    profil = _profil(request.user)
+    if not profil.yayin_yetkisi_var:
+        ilan.save()
+        messages.warning(request, "İlanınız taslak olarak kaydedildi. Hesabınıza yönetici tarafından yayın yetkisi "
+                                  "verildiğinde yayınlayabilirsiniz.")
+        return False
+    ilan.yayinla()
+    if profil.dis_katilimci:
+        guvenlik.kaydet(request, Olay.YAYIN, request.user.email, request.user, ilan.baslik[:300])
+        guvenlik.dis_ilan_yayin_bildir(request, ilan)
+    return True
+
+
 @onam_gerekli
 def panel(request):
     profil = _profil(request.user)
@@ -143,7 +306,7 @@ def panel(request):
         oneriler = Ilan.objects.aktif().filter(kosul).exclude(sahibi=request.user)[:6]
     return render(request, "panel/panel.html", {
         "ilanlar": ilanlar, "profil": profil, "oneriler": oneriler,
-        "profil_eksik": not (profil.fakulte and profil.bolum and request.user.get_full_name()),
+        "profil_eksik": not profil.dis_katilimci and not (profil.fakulte and profil.bolum and request.user.get_full_name()),
     })
 
 
@@ -153,21 +316,22 @@ def ilan_yeni(request):
     if not request.user.email:
         messages.error(request, "Hesabınızda kurumsal e-posta adresi bulunamadı. Lütfen yönetici ile iletişime geçin.")
         return redirect("panel")
+    dis = profil.dis_katilimci
     if request.method == "POST":
-        form = IlanForm(request.POST)
+        form = IlanForm(request.POST, dis_katilimci=dis)
         if form.is_valid():
             ilan = form.save(commit=False)
             ilan.sahibi = request.user
             ilan.sahip_bilgisini_guncelle()
             if "yayinla" in request.POST:
-                ilan.yayinla()
-                messages.success(request, "İlanınız yayınlandı ve herkese açık sayfada görünüyor.")
+                if _yayinla(request, ilan):
+                    messages.success(request, "İlanınız yayınlandı ve herkese açık sayfada görünüyor.")
             else:
                 ilan.save()
                 messages.info(request, "İlan taslak olarak kaydedildi.")
             return redirect("panel")
     else:
-        form = IlanForm(initial={"iletisim_telefon": profil.telefon})
+        form = IlanForm(initial={"iletisim_telefon": profil.telefon}, dis_katilimci=dis)
     return render(request, "panel/ilan_form.html", {"form": form, "yeni": True})
 
 
@@ -177,20 +341,21 @@ def ilan_duzenle(request, pk):
     if ilan.gercek_durum not in (Ilan.Durum.TASLAK, Ilan.Durum.YAYINDA):
         messages.warning(request, "Kapanmış ilanlar düzenlenemez. 'Yeniden ilan aç' ile kopyasını oluşturabilirsiniz.")
         return redirect("panel")
+    dis = _profil(request.user).dis_katilimci
     if request.method == "POST":
-        form = IlanForm(request.POST, instance=ilan)
+        form = IlanForm(request.POST, instance=ilan, dis_katilimci=dis)
         if form.is_valid():
             ilan = form.save(commit=False)
             ilan.sahip_bilgisini_guncelle()
             if "yayinla" in request.POST and ilan.durum == Ilan.Durum.TASLAK:
-                ilan.yayinla()
-                messages.success(request, "İlanınız yayınlandı.")
+                if _yayinla(request, ilan):
+                    messages.success(request, "İlanınız yayınlandı.")
             else:
                 ilan.save()
                 messages.success(request, "Değişiklikler kaydedildi.")
             return redirect("panel")
     else:
-        form = IlanForm(instance=ilan)
+        form = IlanForm(instance=ilan, dis_katilimci=dis)
     return render(request, "panel/ilan_form.html", {"form": form, "ilan": ilan, "yeni": False})
 
 
@@ -200,8 +365,7 @@ def ilan_yayinla(request, pk):
     ilan = _kendi_ilani(request, pk)
     if ilan.durum != Ilan.Durum.TASLAK:
         messages.warning(request, "Yalnızca taslak ilanlar yayınlanabilir.")
-    else:
-        ilan.yayinla()
+    elif _yayinla(request, ilan):
         messages.success(request, "İlanınız yayınlandı.")
     return redirect("panel")
 
@@ -248,12 +412,13 @@ def ilan_kopyala(request, pk):
 @onam_gerekli
 def profil_duzenle(request):
     profil = _profil(request.user)
+    Form = DisProfilForm if profil.dis_katilimci else ProfilForm
     if request.method == "POST":
-        form = ProfilForm(request.POST, instance=profil)
+        form = Form(request.POST, instance=profil)
         if form.is_valid():
             form.save()
             messages.success(request, "Profiliniz güncellendi.")
             return redirect("panel")
     else:
-        form = ProfilForm(instance=profil)
+        form = Form(instance=profil)
     return render(request, "panel/profil.html", {"form": form, "profil": profil})

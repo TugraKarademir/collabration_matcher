@@ -9,8 +9,8 @@ from django.utils import timezone
 
 
 class YonetimSitesi(AdminSite):
-    site_header = "Uzman Bul — Yönetim Paneli"
-    site_title = "Uzman Bul Yönetim"
+    site_header = "Araştırma Kümeleri — Yönetim Paneli"
+    site_title = "Araştırma Kümeleri Yönetim"
     index_title = "Yönetim"
     index_template = "admin/yonetim_index.html"
 

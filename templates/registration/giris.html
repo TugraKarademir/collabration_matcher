@@ -7,8 +7,13 @@
 
   <form method="post">
     {% csrf_token %}
-    {% if form.non_field_errors %}<div class="mesaj mesaj-error">Kullanıcı adı veya şifre hatalı ya da bu sisteme giriş yetkiniz yok.</div>{% endif %}
-    <label for="id_username">{% if LDAP_ENABLED %}Kurumsal kullanıcı adı veya e-posta{% else %}Kullanıcı adı{% endif %}</label>
+    {% if kilitli %}
+      <div class="mesaj mesaj-error">Çok sayıda hatalı giriş denemesi yapıldı. Güvenliğiniz için giriş 15 dakika süreyle engellendi.</div>
+    {% elif dogrulanmamis %}
+      <div class="mesaj mesaj-warning">E-posta adresiniz henüz doğrulanmadı. Gelen kutunuzdaki doğrulama bağlantısına tıklayın.
+        <a href="{% url 'dogrulama_tekrar' %}">Bağlantıyı yeniden gönder</a></div>
+    {% elif form.non_field_errors %}<div class="mesaj mesaj-error">Kullanıcı adı veya şifre hatalı ya da bu sisteme giriş yetkiniz yok.</div>{% endif %}
+    <label for="id_username">{% if LDAP_ENABLED %}Kurumsal kullanıcı adı veya e-posta{% else %}Kullanıcı adı veya e-posta{% endif %}</label>
     <input id="id_username" name="username" type="text" autocomplete="username" required autofocus value="{{ form.username.value|default:'' }}">
     <label for="id_password">Şifre</label>
     <input id="id_password" name="password" type="password" autocomplete="current-password" required>
@@ -20,6 +25,15 @@
   {% if OIDC_ENABLED %}
     <div class="ayrac"><span>veya</span></div>
     <a class="dugme tam ms" href="{% url 'oidc_authentication_init' %}">Microsoft (Kurumsal hesap) ile giriş yap</a>
+  {% endif %}
+
+  {% if DIS_KAYIT_ACIK %}
+    <div class="dis-kayit">
+      <h2>{{ KURUM_ADI }} dışından katılımcılar için kayıt</h2>
+      <p class="soluk">Başka bir üniversitede görevli akademisyenler, <strong>.edu.tr</strong> uzantılı kurumsal e-posta adresleriyle kayıt olabilir. Kayıttan sonra e-posta adresinizi doğrulamanız gerekir. Kayıt olduktan sonra yukarıdaki forma e-posta adresiniz ve şifrenizle giriş yapın.</p>
+      <a class="dugme dugme-ikincil tam" href="{% url 'kayit' %}">Kayıt ol</a>
+      <p class="kucuk-not"><a href="{% url 'dogrulama_tekrar' %}">Doğrulama e-postası gelmedi mi?</a></p>
+    </div>
   {% endif %}
 
   {# ===== Kurumun dolduracağı alan: giriş bilgilendirmesi ve bağlantılar ===== #}

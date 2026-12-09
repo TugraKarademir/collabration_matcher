@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}Doğrulama e-postası{% endblock %}
+{% block icerik %}
+<div class="giris-kutu">
+  <h1>Doğrulama e-postasını yeniden gönder</h1>
+  <form method="post" novalidate>
+    {% csrf_token %}
+    {% include "panel/_form_alanlari.html" %}
+    <button class="dugme tam" type="submit">Gönder</button>
+  </form>
+</div>
+{% endblock %}

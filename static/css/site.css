@@ -192,3 +192,15 @@ body.onam-acik { overflow: hidden; }
   .kartlar { grid-template-columns: 1fr; }
   .menu { gap: 10px; font-size: .92rem; }
 }
+
+/* Kurum dışı katılımcı kaydı */
+.dis-kayit { margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--cizgi); }
+.dis-kayit h2 { font-size: 1.05rem; margin: 0 0 6px; }
+.kucuk-not { font-size: .85rem; text-align: center; margin: 8px 0 0; }
+.sade-liste { margin: 6px 0 0; padding-left: 18px; }
+.sade-liste li { margin-bottom: 4px; }
+.gizli-alan { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
+.onam-detay { margin: 4px 0 10px; }
+.onam-detay summary { cursor: pointer; color: var(--ana); font-weight: 600; }
+.onam-detay .onam-pencere-metin { max-height: 260px; overflow-y: auto; border: 1px solid var(--cizgi); border-radius: 8px; padding: 10px 14px; margin-top: 8px; }
+.rozet-dis { display: inline-block; font-size: .72rem; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: #efe8fb; color: #5b2bb5; vertical-align: middle; }

@@ -202,3 +202,208 @@ class YonetimTest(TestCase):
         for url in ["/yonetim/", "/yonetim/auth/user/", "/yonetim/auth/user/ice-aktar/",
                     "/yonetim/auth/user/add/", "/yonetim/ilanlar/ilan/"]:
             self.assertEqual(self.client.get(url).status_code, 200, url)
+
+
+# ---------------- Kurum dışı katılımcı kaydı ----------------
+
+import re
+from datetime import timedelta as _td
+
+from django.core import mail
+from django.test import override_settings
+
+from . import guvenlik
+from .models import GuvenlikKaydi
+
+SIFRE = "GucluSifre!2026x"
+
+
+def kayit_verisi(**kw):
+    veri = dict(
+        unvan="Doç. Dr.", ad="Mehmet", soyad="Kaya", eposta="mkaya@ankara.edu.tr", telefon="0532 123 45 67",
+        universite="Ankara Üniversitesi", fakulte="Fen Fakültesi", bolum="İstatistik", program="Uygulamalı İstatistik",
+        sifre1=SIFRE, sifre2=SIFRE, beyan="on", onam="on", web_sitesi="",
+    )
+    veri.update(kw)
+    return veri
+
+
+def dogrulama_yolu(eposta_govdesi):
+    return re.search(r"https?://[^/]+(/kayit/dogrula/[^\s]+/)", eposta_govdesi).group(1)
+
+
+@override_settings(KURUM_EPOSTA_ALANI="sinop.edu.tr", DIS_KAYIT_BILDIRIM_EPOSTA=["ardek@sinop.edu.tr"],
+                   DIS_KAYIT_YONETICI_ONAYI=False)
+class DisKayitTest(TestCase):
+    def kayit_ol(self, **kw):
+        return self.client.post(reverse("kayit"), kayit_verisi(**kw))
+
+    def dogrula(self):
+        yol = dogrulama_yolu(mail.outbox[0].body)
+        self.assertEqual(self.client.get(yol).status_code, 200)  # yalnızca onay düğmesi
+        return self.client.post(yol)
+
+    def test_edu_tr_kurali(self):
+        self.assertTrue(guvenlik.edu_tr_mi("a@ankara.edu.tr"))
+        self.assertTrue(guvenlik.edu_tr_mi("a@fen.ankara.edu.tr"))
+        for kotu in ["a@gmail.com", "a@edu.tr", "a@ankaraedu.tr", "a@ankara.edu.tr.evil.com", "a@ankara.edu", "ankara.edu.tr"]:
+            self.assertFalse(guvenlik.edu_tr_mi(kotu), kotu)
+
+    def test_giris_sayfasinda_kayit_bolumu(self):
+        r = self.client.get(reverse("giris"))
+        self.assertContains(r, "dışından katılımcılar için kayıt")
+        self.assertContains(r, reverse("kayit"))
+
+    def test_edu_tr_olmayan_reddedilir(self):
+        r = self.kayit_ol(eposta="mkaya@gmail.com")
+        self.assertContains(r, ".edu.tr uzantılı")
+        self.assertFalse(User.objects.filter(email="mkaya@gmail.com").exists())
+
+    def test_kendi_kurumumuz_ve_ogrenci_reddedilir(self):
+        self.assertContains(self.kayit_ol(eposta="hoca@sinop.edu.tr"), "kurumsal kullanıcı adı")
+        self.assertContains(self.kayit_ol(eposta="ali@ogr.ankara.edu.tr"), "Öğrenci")
+        self.assertEqual(User.objects.count(), 0)
+
+    def test_zorunlu_alanlar(self):
+        for alan in ["ad", "soyad", "telefon", "universite", "bolum", "program", "unvan", "beyan", "onam"]:
+            r = self.kayit_ol(**{alan: ""})
+            self.assertEqual(r.status_code, 200, alan)
+        self.assertContains(self.kayit_ol(telefon="12"), "telefon")
+        self.assertEqual(User.objects.count(), 0)
+
+    def test_zayif_sifre_ve_bal_kupu(self):
+        self.kayit_ol(sifre1="12345678", sifre2="12345678")
+        self.kayit_ol(web_sitesi="http://spam")
+        self.assertEqual(User.objects.count(), 0)
+
+    def test_kayit_dogrulama_ve_bildirim(self):
+        r = self.kayit_ol()
+        self.assertRedirects(r, reverse("kayit_tamam"))
+        u = User.objects.get(email="mkaya@ankara.edu.tr")
+        self.assertFalse(u.is_active)
+        self.assertTrue(u.profil.dis_katilimci)
+        self.assertTrue(u.profil.onam_gecerli)
+        # 1) hocaya doğrulama, 2) ARDEK'e bildirim
+        self.assertEqual(len(mail.outbox), 2)
+        self.assertEqual(mail.outbox[0].to, ["mkaya@ankara.edu.tr"])
+        self.assertEqual(mail.outbox[1].to, ["ardek@sinop.edu.tr"])
+        self.assertIn("Ankara Üniversitesi", mail.outbox[1].body)
+        # Doğrulamadan giriş yapılamaz; şifre doğruysa uyarı görünür
+        r = self.client.post(reverse("giris"), {"username": "mkaya@ankara.edu.tr", "password": SIFRE})
+        self.assertContains(r, "henüz doğrulanmadı")
+        self.assertFalse(self.client.login(username="mkaya@ankara.edu.tr", password=SIFRE))
+        # Doğrula
+        yol = dogrulama_yolu(mail.outbox[0].body)
+        self.assertRedirects(self.dogrula(), reverse("giris"))
+        u.refresh_from_db()
+        self.assertTrue(u.is_active)
+        self.assertIsNotNone(u.profil.eposta_dogrulama_tarihi)
+        self.assertTrue(GuvenlikKaydi.objects.filter(olay="dogrulama", eposta=u.email).exists())
+        # Büyük harfle yazılan e-posta ile de giriş yapılabilir
+        r = self.client.post(reverse("giris"), {"username": "MKaya@Ankara.edu.tr", "password": SIFRE})
+        self.assertRedirects(r, reverse("panel"), fetch_redirect_response=False)
+        # Bağlantı tek kullanımlık
+        self.client.logout()
+        self.client.post(yol)
+        self.assertTrue(User.objects.get(pk=u.pk).is_active)
+
+    def test_sahte_dogrulama_baglantisi(self):
+        self.kayit_ol()
+        u = User.objects.get(email="mkaya@ankara.edu.tr")
+        from django.utils.encoding import force_bytes
+        from django.utils.http import urlsafe_base64_encode
+        r = self.client.post(reverse("kayit_dogrula", args=[urlsafe_base64_encode(force_bytes(u.pk)), "sahte-token"]))
+        self.assertEqual(r.status_code, 400)
+        u.refresh_from_db()
+        self.assertFalse(u.is_active)
+
+    def test_ayni_eposta_ikinci_kez_kayit_olamaz(self):
+        self.kayit_ol()
+        self.assertContains(self.kayit_ol(eposta="MKAYA@ankara.edu.tr"), "zaten bir kayıt var")
+        self.assertEqual(User.objects.count(), 1)
+
+    def _dogrulanmis_hoca(self):
+        self.kayit_ol()
+        self.dogrula()
+        mail.outbox.clear()
+        self.client.login(username="mkaya@ankara.edu.tr", password=SIFRE)
+        return User.objects.get(email="mkaya@ankara.edu.tr")
+
+    def test_ilan_bilgileri_sabit_ve_ardek_bilgilendirilir(self):
+        u = self._dogrulanmis_hoca()
+        r = self.client.get(reverse("ilan_yeni"))
+        self.assertNotContains(r, 'name="iletisim_telefon"')
+        veri = dict(baslik="Ortak proje", tur="proje", ozet="Açıklama", aranan_uzmanlik="Biyoistatistik",
+                    uzman_ozellikleri="R", beklenen_katki="Analiz", aranan_kisi_sayisi=1,
+                    calisma_yontemi="fark_etmez", iletisim_telefon="0000", yayinla="1")
+        self.client.post(reverse("ilan_yeni"), veri)
+        ilan = Ilan.objects.get(sahibi=u)
+        self.assertEqual(ilan.durum, Ilan.Durum.YAYINDA)
+        self.assertEqual(ilan.sahip_ad, "Doç. Dr. Mehmet Kaya")
+        self.assertEqual(ilan.sahip_universite, "Ankara Üniversitesi")
+        self.assertEqual(ilan.sahip_bolum, "İstatistik")
+        self.assertEqual(ilan.sahip_program, "Uygulamalı İstatistik")
+        self.assertEqual(ilan.iletisim_eposta, "mkaya@ankara.edu.tr")
+        self.assertEqual(ilan.iletisim_telefon, "0532 123 45 67")  # gönderilen "0000" yok sayıldı
+        self.assertTrue(ilan.telefon_goster)
+        self.assertEqual([m.to for m in mail.outbox], [["ardek@sinop.edu.tr"]])
+        self.assertContains(self.client.get(ilan.get_absolute_url()), "Ankara Üniversitesi")
+
+    def test_profil_kurum_bilgileri_degistirilemez(self):
+        u = self._dogrulanmis_hoca()
+        self.client.post(reverse("profil"), {
+            "universite": "Başka Üniversite", "bolum": "X", "program": "Y", "telefon": "0555 555 55 55",
+            "first_name": "Sahte", "uzmanlik_alanlari": "istatistik",
+        })
+        p = Profil.objects.get(kullanici=u)
+        self.assertEqual((p.universite, p.bolum, p.program, p.telefon),
+                         ("Ankara Üniversitesi", "İstatistik", "Uygulamalı İstatistik", "0532 123 45 67"))
+        self.assertEqual(p.uzmanlik_alanlari, "istatistik")
+        self.assertEqual(User.objects.get(pk=u.pk).first_name, "Mehmet")
+
+    @override_settings(DIS_KAYIT_YONETICI_ONAYI=True)
+    def test_yonetici_onayi_acikken_yayin_engellenir(self):
+        u = self._dogrulanmis_hoca()
+        ilan = ilan_olustur(u)
+        self.client.post(reverse("ilan_yayinla", args=[ilan.pk]))
+        ilan.refresh_from_db()
+        self.assertEqual(ilan.durum, Ilan.Durum.TASLAK)
+        Profil.objects.filter(kullanici=u).update(yayin_onay_tarihi=timezone.now())
+        self.client.post(reverse("ilan_yayinla", args=[ilan.pk]))
+        ilan.refresh_from_db()
+        self.assertEqual(ilan.durum, Ilan.Durum.YAYINDA)
+
+    @override_settings(DIS_KAYIT_IP_SAATLIK_SINIR=3)
+    def test_kayit_hiz_siniri(self):
+        for i in range(3):
+            self.kayit_ol(eposta=f"x{i}@gmail.com")
+        r = self.kayit_ol()
+        self.assertContains(r, "çok sayıda kayıt denemesi")
+        self.assertEqual(User.objects.count(), 0)
+
+    def test_hatali_giris_kilidi(self):
+        User.objects.create_user("misafir", "m@x.edu.tr", SIFRE)
+        for _ in range(5):
+            self.client.post(reverse("giris"), {"username": "misafir", "password": "yanlis"})
+        r = self.client.post(reverse("giris"), {"username": "misafir", "password": SIFRE})
+        self.assertContains(r, "giriş 15 dakika süreyle engellendi")
+        self.assertNotIn("_auth_user_id", self.client.session)
+
+    def test_dogrulanmayan_kayitlar_silinir(self):
+        self.kayit_ol()
+        User.objects.filter(email="mkaya@ankara.edu.tr").update(date_joined=timezone.now() - _td(days=8))
+        call_command("ilanlari_sonlandir")
+        self.assertFalse(User.objects.filter(email="mkaya@ankara.edu.tr").exists())
+
+    def test_dogrulama_tekrar_hesap_sizdirmaz(self):
+        self.kayit_ol()
+        mail.outbox.clear()
+        r1 = self.client.post(reverse("dogrulama_tekrar"), {"eposta": "mkaya@ankara.edu.tr"}, follow=True)
+        r2 = self.client.post(reverse("dogrulama_tekrar"), {"eposta": "yok@ankara.edu.tr"}, follow=True)
+        self.assertContains(r1, "varsa yeni doğrulama")
+        self.assertContains(r2, "varsa yeni doğrulama")
+        self.assertEqual(len(mail.outbox), 1)
+
+    @override_settings(DIS_KAYIT_ACIK=False)
+    def test_kayit_kapatilabilir(self):
+        self.assertEqual(self.client.get(reverse("kayit")).status_code, 404)

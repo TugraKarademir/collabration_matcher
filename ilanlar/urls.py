@@ -12,6 +12,11 @@ urlpatterns = [
     # Giriş / çıkış
     path("giris/", views.GirisView.as_view(), name="giris"),
     path("onam/", views.onam, name="onam"),
+    # Kurum dışı katılımcı kaydı
+    path("kayit/", views.kayit, name="kayit"),
+    path("kayit/tamam/", views.kayit_tamam, name="kayit_tamam"),
+    path("kayit/dogrula/<uidb64>/<token>/", views.kayit_dogrula, name="kayit_dogrula"),
+    path("kayit/dogrulama-tekrar/", views.dogrulama_tekrar, name="dogrulama_tekrar"),
     path("cikis/", auth_views.LogoutView.as_view(), name="cikis"),
     # Panel
     path("panel/", views.panel, name="panel"),

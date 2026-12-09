@@ -18,7 +18,7 @@ from django.utils.html import format_html
 
 from .forms import HocaIceAktarForm
 from .ice_aktar import hocalari_ice_aktar
-from .models import Ilan, Profil
+from .models import GuvenlikKaydi, Ilan, Profil
 
 
 # settings: "ilanlar.apps.YonetimAdminConfig" sayesinde admin.site bir YonetimSitesi örneğidir
@@ -33,19 +33,22 @@ class ProfilInline(admin.StackedInline):
     model = Profil
     can_delete = False
     verbose_name_plural = "Akademik profil"
-    fields = ("unvan", "fakulte", "bolum", "telefon", "uzmanlik_alanlari", "orcid",
-              "akademik_profil_url", "kaynak", "onam_tarihi", "onam_surumu")
-    readonly_fields = ("onam_tarihi", "onam_surumu")
+    fields = ("unvan", "universite", "fakulte", "bolum", "program", "telefon", "uzmanlik_alanlari", "orcid",
+              "akademik_profil_url", "kaynak", "onam_tarihi", "onam_surumu",
+              "eposta_dogrulama_tarihi", "yayin_onay_tarihi")
+    readonly_fields = ("onam_tarihi", "onam_surumu", "eposta_dogrulama_tarihi")
 
 
 @admin.register(User, site=yonetim)
 class HocaAdmin(UserAdmin):
     inlines = [ProfilInline]
-    list_display = ("username", "tam_ad", "email", "fakulte", "kaynak", "onam", "ilan_sayisi", "is_active", "is_staff")
-    list_filter = ("is_active", "is_staff", "profil__kaynak", "profil__fakulte")
-    search_fields = ("username", "first_name", "last_name", "email", "profil__bolum", "profil__uzmanlik_alanlari")
+    list_display = ("username", "tam_ad", "email", "universite", "fakulte", "kaynak", "dogrulandi", "onam",
+                    "ilan_sayisi", "is_active", "is_staff")
+    list_filter = ("is_active", "is_staff", "profil__kaynak", "profil__universite", "profil__fakulte")
+    search_fields = ("username", "first_name", "last_name", "email", "profil__bolum", "profil__universite",
+                     "profil__uzmanlik_alanlari")
     ordering = ("last_name", "first_name")
-    actions = ["pasiflestir", "aktiflestir"]
+    actions = ["pasiflestir", "aktiflestir", "yayin_yetkisi_ver", "yayin_yetkisini_kaldir"]
     change_list_template = "admin/hoca_listesi.html"
     add_fieldsets = (
         (None, {
@@ -67,6 +70,18 @@ class HocaAdmin(UserAdmin):
     @admin.display(description="Fakülte")
     def fakulte(self, obj):
         return getattr(getattr(obj, "profil", None), "fakulte", "")
+
+    @admin.display(description="Üniversite")
+    def universite(self, obj):
+        p = getattr(obj, "profil", None)
+        return p.universite_adi if p else ""
+
+    @admin.display(description="E-posta doğrulandı", boolean=True)
+    def dogrulandi(self, obj):
+        p = getattr(obj, "profil", None)
+        if not p or not p.dis_katilimci:
+            return None  # kurum içi hesaplar LDAP/Microsoft ile doğrulanır
+        return bool(p.eposta_dogrulama_tarihi)
 
     @admin.display(description="Kaynak")
     def kaynak(self, obj):
@@ -91,6 +106,18 @@ class HocaAdmin(UserAdmin):
     def aktiflestir(self, request, queryset):
         n = queryset.update(is_active=True)
         self.message_user(request, f"{n} hesap aktifleştirildi.")
+
+    @admin.action(description="Kurum dışı: yayın yetkisi ver")
+    def yayin_yetkisi_ver(self, request, queryset):
+        n = Profil.objects.filter(kullanici__in=queryset, kaynak=Profil.Kaynak.DIS_KAYIT).update(
+            yayin_onay_tarihi=timezone.now())
+        self.message_user(request, f"{n} kurum dışı hesaba yayın yetkisi verildi.")
+
+    @admin.action(description="Kurum dışı: yayın yetkisini kaldır")
+    def yayin_yetkisini_kaldir(self, request, queryset):
+        n = Profil.objects.filter(kullanici__in=queryset, kaynak=Profil.Kaynak.DIS_KAYIT).update(
+            yayin_onay_tarihi=None)
+        self.message_user(request, f"{n} kurum dışı hesabın yayın yetkisi kaldırıldı.")
 
     def save_model(self, request, obj, form, change):
         super().save_model(request, obj, form, change)
@@ -127,17 +154,17 @@ User._meta.verbose_name_plural = "Hocalar / Kullanıcılar"
 @admin.register(Ilan, site=yonetim)
 class IlanAdmin(admin.ModelAdmin):
     list_display = ("baslik", "tur", "sahip_ad", "sahip_fakulte", "durum_rozeti", "yayin_tarihi", "bitis_tarihi", "goruntulenme", "sayfada_gor")
-    list_filter = ("durum", "tur", "sahip_fakulte", "yayin_tarihi")
+    list_filter = ("durum", "tur", "sahibi__profil__kaynak", "sahip_universite", "sahip_fakulte", "yayin_tarihi")
     search_fields = ("baslik", "ozet", "aranan_uzmanlik", "uzman_ozellikleri", "anahtar_kelimeler", "sahip_ad")
     date_hierarchy = "yayin_tarihi"
-    readonly_fields = ("olusturma_tarihi", "guncelleme_tarihi", "goruntulenme", "sahip_ad", "sahip_fakulte", "sahip_bolum", "iletisim_eposta")
+    readonly_fields = ("olusturma_tarihi", "guncelleme_tarihi", "goruntulenme", "sahip_ad", "sahip_universite", "sahip_fakulte", "sahip_bolum", "sahip_program", "iletisim_eposta")
     autocomplete_fields = ("sahibi",)
     actions = ["yayindan_kaldir", "sureyi_uzat", "uzman_bulundu_isaretle", "yeniden_yayinla"]
     fieldsets = (
         ("İlan", {"fields": ("sahibi", "baslik", "tur", "ozet", "aranan_uzmanlik", "uzman_ozellikleri",
                              "anahtar_kelimeler", "beklenen_katki", "aranan_kisi_sayisi", "hedef", "hedef_tarih",
                              "calisma_yontemi", "kurum_disi_kabul")}),
-        ("İletişim", {"fields": ("iletisim_eposta", "iletisim_telefon", "telefon_goster", "sahip_ad", "sahip_fakulte", "sahip_bolum")}),
+        ("İletişim", {"fields": ("iletisim_eposta", "iletisim_telefon", "telefon_goster", "sahip_ad", "sahip_universite", "sahip_fakulte", "sahip_bolum", "sahip_program")}),
         ("Durum", {"fields": ("durum", "yayin_tarihi", "bitis_tarihi", "kapanis_tarihi", "kapanis_notu",
                               "goruntulenme", "olusturma_tarihi", "guncelleme_tarihi")}),
     )
@@ -189,3 +216,22 @@ class IlanAdmin(admin.ModelAdmin):
             ilan.yayinla()
             n += 1
         self.message_user(request, f"{n} ilan yeniden yayınlandı.")
+
+
+# ---------------- Güvenlik kayıtları (salt okunur denetim günlüğü) ----------------
+
+@admin.register(GuvenlikKaydi, site=yonetim)
+class GuvenlikKaydiAdmin(admin.ModelAdmin):
+    list_display = ("tarih", "olay", "eposta", "ip", "kullanici", "aciklama")
+    list_filter = ("olay", "tarih")
+    search_fields = ("eposta", "ip", "aciklama")
+    date_hierarchy = "tarih"
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False  # denetim günlüğü panelden silinemez

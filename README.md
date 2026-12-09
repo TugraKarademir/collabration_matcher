@@ -1,7 +1,8 @@
-# Uzman Bul — Akademik İşbirliği Platformu
+# Araştırma Kümeleri Oluşturma Platformu
 
 Hocalarımızın makale, proje, bildiri vb. çalışmaları için **farklı uzmanlıktaki
-akademisyenleri bulmasını** sağlayan web uygulaması.
+akademisyenlerle araştırma kümeleri oluşturmasını** sağlayan web uygulaması.
+Kurum dışındaki akademisyenler de `.edu.tr` e-postalarıyla kayıt olup katılabilir.
 
 - **Aktif İlanlar** (`/`) — giriş gerektirmez, herkes görür, ilan sahibine e-posta/telefonla ulaşır.
 - **Tamamlananlar** (`/arsiv/`) — uzman bulunan ve süresi dolan ilanlar.
@@ -111,6 +112,29 @@ Taslak ──Yayınla──► Yayında (30 gün) ──► Süresi doldu ─┐
   (Yönetim Paneli → Hocalar listesinde “Onam” sütunu).
 - Metin: `templates/onam_metni.html` (hukuk biriminiz düzenleyebilir). Metni değiştirdiğinizde
   `.env` içindeki `ONAM_SURUMU` değerini 1 artırın; tüm hocalardan yeniden onay alınır.
+
+## Kurum dışı katılımcı kaydı (`/kayit/`)
+
+Giriş sayfasında “Sinop Üniversitesi dışından katılımcılar için kayıt” bölümü bulunur.
+
+- **Zorunlu:** `.edu.tr` uzantılı e-posta, unvan, ad, soyad, telefon, üniversite, bölüm, program (fakülte isteğe bağlı),
+  güçlü şifre, bilgilerin doğruluk beyanı ve onam. Kendi kurumumuzun adresleri (`KURUM_EPOSTA_ALANI`) ve
+  öğrenci alt alan adları (`ogr.` vb.) reddedilir.
+- **E-posta doğrulama:** Kayıttan sonra hesap pasiftir. E-postadaki tek kullanımlık, 48 saat geçerli bağlantıyla
+  doğrulanınca giriş yapılabilir. 7 gün içinde doğrulanmayan kayıtlar zamanlayıcı tarafından silinir.
+- **Bildirim:** Her yeni kayıtta ve kurum dışı katılımcının her ilan yayınında `DIS_KAYIT_BILDIRIM_EPOSTA`
+  (varsayılan `ardek@sinop.edu.tr`) adresine kişi bilgileri, IP ve yönetim paneli bağlantısıyla e-posta gider.
+- **Kilitli bilgiler:** Unvan, ad, soyad, e-posta, telefon, üniversite, fakülte, bölüm ve program kayıttan sonra
+  hoca tarafından değiştirilemez; her ilana sabit olarak yazılır (telefon ilanda her zaman görünür).
+  Gerekirse yalnızca yönetici düzeltebilir.
+- **İsteğe bağlı yönetici onayı:** `DIS_KAYIT_YONETICI_ONAYI=True` ise kurum dışı hoca, yönetici
+  Hocalar listesinde “Kurum dışı: yayın yetkisi ver” işlemini yapana kadar yalnızca taslak kaydedebilir.
+- **Güvenlik:** IP başına kayıt sınırı, 15 dakikada 5 hatalı şifrede geçici giriş kilidi, bot tuzağı (honeypot),
+  güçlü şifre kuralları, Nginx istek sınırı ve salt okunur **Güvenlik kayıtları** (Yönetim Paneli) — kayıt,
+  doğrulama, giriş ve yayın olayları IP ve zamanla tutulur (1 yıl saklanır). Hesap askıya almak için
+  Hocalar listesinde “pasifleştir”.
+- **E-posta (SMTP) ayarları zorunludur**; aksi halde doğrulama e-postaları gönderilemez.
+- Kayıt bölümünü kapatmak için: `DIS_KAYIT_ACIK=False`.
 
 ## Hoca bilgileri (LDAP'tan kilitli)
 

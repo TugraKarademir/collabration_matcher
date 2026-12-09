@@ -1,5 +1,5 @@
 """
-Uzman Bul - Akademik İşbirliği Platformu ayarları.
+Araştırma Kümeleri Oluşturma Platformu ayarları.
 
 Tüm ortam bağımlı değerler .env dosyasından okunur (bkz. .env.example).
 """
@@ -30,13 +30,29 @@ ALLOWED_HOSTS = env_list("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1")
 CSRF_TRUSTED_ORIGINS = env_list("DJANGO_CSRF_TRUSTED_ORIGINS", "")
 
 # --- Uygulamaya özel ayarlar ---
-SITE_ADI = env("SITE_ADI", "Akademik İşbirliği - Uzman Bul")
+SITE_ADI = env("SITE_ADI", "Araştırma Kümeleri Oluşturma Platformu")
 KURUM_ADI = env("KURUM_ADI", "Üniversitemiz")
 KURUM_EPOSTA_ALANI = env("KURUM_EPOSTA_ALANI", "")
 ILAN_YAYIN_SURESI_GUN = int(env("ILAN_YAYIN_SURESI_GUN", "30"))
 ARSIVDE_KALDIRILANLARI_GOSTER = env_bool("ARSIVDE_KALDIRILANLARI_GOSTER", False)
 # Onam metni değiştiğinde artırın: tüm hocalardan yeniden onay alınır.
 ONAM_SURUMU = int(env("ONAM_SURUMU", "1"))
+
+# --- Kurum dışı katılımcı kaydı (bkz. ilanlar/guvenlik.py) ---
+DIS_KAYIT_ACIK = env_bool("DIS_KAYIT_ACIK", True)
+# Yeni kayıt ve kurum dışı ilan yayını bildirimlerinin gideceği adres(ler), virgülle ayrılır
+DIS_KAYIT_BILDIRIM_EPOSTA = env_list("DIS_KAYIT_BILDIRIM_EPOSTA", "ardek@sinop.edu.tr")
+# True: e-posta doğrulansa bile yönetici "Yayın yetkisi ver" demeden ilan yayınlanamaz
+DIS_KAYIT_YONETICI_ONAYI = env_bool("DIS_KAYIT_YONETICI_ONAYI", False)
+# Öğrenci e-posta alt alan adları (ör. ogr.xxx.edu.tr) kabul edilmez
+DIS_KAYIT_YASAK_ALT_ALANLAR = env_list("DIS_KAYIT_YASAK_ALT_ALANLAR", "ogr,ogrenci,student,stu")
+DIS_KAYIT_IP_SAATLIK_SINIR = int(env("DIS_KAYIT_IP_SAATLIK_SINIR", "5"))
+# Doğrulanmayan kayıtlar bu kadar gün sonra silinir (ilanlari_sonlandir komutu)
+DIS_KAYIT_DOGRULANMAYAN_SIL_GUN = int(env("DIS_KAYIT_DOGRULANMAYAN_SIL_GUN", "7"))
+# Doğrulama bağlantısının geçerlilik süresi (saniye)
+PASSWORD_RESET_TIMEOUT = int(env("DOGRULAMA_BAGLANTI_SURESI_SAAT", "48")) * 3600
+# 15 dakikada aynı hesaba bu kadar hatalı şifre girilirse giriş geçici olarak kilitlenir
+GIRIS_HATA_SINIRI = int(env("GIRIS_HATA_SINIRI", "5"))
 
 LDAP_ENABLED = env_bool("LDAP_ENABLED", False)
 # False: yalnızca yöneticinin önceden eklediği hocalar giriş yapabilir.
@@ -180,7 +196,10 @@ LOGIN_REDIRECT_URL = "panel"
 LOGOUT_REDIRECT_URL = "aktif_ilanlar"
 
 AUTH_PASSWORD_VALIDATORS = [
-    {"NAME": "django.contrib.auth.password_validation.MinimumLengthValidator"},
+    {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
+    {"NAME": "django.contrib.auth.password_validation.MinimumLengthValidator", "OPTIONS": {"min_length": 10}},
+    {"NAME": "django.contrib.auth.password_validation.CommonPasswordValidator"},
+    {"NAME": "django.contrib.auth.password_validation.NumericPasswordValidator"},
 ]
 
 # --- Yerelleştirme ---
@@ -214,6 +233,9 @@ if not DEBUG:
     CSRF_COOKIE_SECURE = True
     SECURE_CONTENT_TYPE_NOSNIFF = True
     SECURE_REFERRER_POLICY = "same-origin"
+    SECURE_HSTS_SECONDS = int(env("SECURE_HSTS_SECONDS", "31536000"))
+    X_FRAME_OPTIONS = "DENY"
+    SESSION_COOKIE_HTTPONLY = True
 
 SESSION_COOKIE_AGE = 60 * 60 * 8  # 8 saat
 
