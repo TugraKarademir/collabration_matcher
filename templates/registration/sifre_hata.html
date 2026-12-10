@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}Geçersiz bağlantı{% endblock %}
+{% block icerik %}
+<div class="giris-kutu">
+  <h1>Bağlantı geçersiz</h1>
+  <p>Şifre sıfırlama bağlantısı geçersiz, daha önce kullanılmış ya da süresi dolmuş.</p>
+  <a class="dugme tam" href="{% url 'sifre_unuttum' %}">Yeni bağlantı iste</a>
+</div>
+{% endblock %}

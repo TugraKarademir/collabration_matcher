@@ -237,6 +237,10 @@ class DogrulamaTekrarFormu(forms.Form):
     eposta = forms.EmailField(label="Kayıt olduğunuz e-posta adresi")
 
 
+class SifreUnuttumFormu(forms.Form):
+    eposta = forms.EmailField(label="Kayıt olduğunuz e-posta adresi")
+
+
 class HocaIceAktarForm(forms.Form):
     dosya = forms.FileField(
         label="CSV dosyası",

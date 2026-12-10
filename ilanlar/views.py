@@ -6,6 +6,7 @@ from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth import views as auth_views
 from django.contrib.auth.decorators import login_required
+from django.contrib.auth.forms import SetPasswordForm
 from django.core.paginator import Paginator
 from django.db import transaction
 from django.db.models import F, Q
@@ -20,6 +21,7 @@ from django.views.decorators.http import require_POST
 from . import guvenlik
 from .forms import (
     DisKayitFormu, DisProfilForm, DogrulamaTekrarFormu, IlanForm, KapatForm, OnamFormu, ProfilForm,
+    SifreUnuttumFormu,
 )
 from .giris_siniri import SinirliGirisFormu
 from .models import GuvenlikKaydi, Ilan, Profil
@@ -242,6 +244,55 @@ def dogrulama_tekrar(request):
     else:
         form = DogrulamaTekrarFormu()
     return render(request, "registration/dogrulama_tekrar.html", {"form": form})
+
+
+def _sifre_sifirlanabilir(user):
+    """Yalnızca e-postası doğrulanmış, etkin kurum dışı hesaplar (kurum içi hocalar kurum şifresini kullanır)."""
+    profil = getattr(user, "profil", None)
+    return bool(user and user.is_active and profil and profil.dis_katilimci and profil.eposta_dogrulama_tarihi)
+
+
+@never_cache
+def sifre_unuttum(request):
+    if request.method == "POST":
+        form = SifreUnuttumFormu(request.POST)
+        if form.is_valid():
+            eposta = form.cleaned_data["eposta"].lower()
+            if not guvenlik.sifre_siniri_asildi_mi(request, eposta):
+                guvenlik.kaydet(request, Olay.SIFRE_ISTEK, eposta)
+                user = get_user_model().objects.select_related("profil").filter(
+                    email__iexact=eposta, profil__kaynak=Profil.Kaynak.DIS_KAYIT,
+                ).first()
+                if user and _sifre_sifirlanabilir(user):
+                    try:
+                        guvenlik.sifre_sifirlama_epostasi_gonder(request, user)
+                    except Exception:
+                        guvenlik.log.exception("Şifre sıfırlama e-postası gönderilemedi: %s", eposta)
+            # Hesabın varlığı sızdırılmaz: her durumda aynı mesaj
+            messages.info(request, "Bu adresle kayıtlı bir hesap varsa şifre sıfırlama bağlantısı gönderildi.")
+            return redirect("giris")
+    else:
+        form = SifreUnuttumFormu()
+    return render(request, "registration/sifre_unuttum.html", {"form": form})
+
+
+@never_cache
+def sifre_sifirla(request, uidb64, token):
+    try:
+        uid = force_str(urlsafe_base64_decode(uidb64))
+        user = get_user_model().objects.select_related("profil").get(pk=uid)
+    except (TypeError, ValueError, OverflowError, get_user_model().DoesNotExist):
+        user = None
+    if user is None or not _sifre_sifirlanabilir(user) or not guvenlik.sifre_token.check_token(user, token):
+        guvenlik.kaydet(request, Olay.SIFRE_HATA, getattr(user, "email", ""))
+        return render(request, "registration/sifre_hata.html", status=400)
+    form = SetPasswordForm(user, request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        form.save()  # şifre değişince bağlantı geçersiz olur
+        guvenlik.kaydet(request, Olay.SIFRE_SIFIRLANDI, user.email, user)
+        messages.success(request, "Şifreniz değiştirildi. Yeni şifrenizle giriş yapabilirsiniz.")
+        return redirect("giris")
+    return render(request, "registration/sifre_sifirla.html", {"form": form, "kisi": user})
 
 
 @login_required

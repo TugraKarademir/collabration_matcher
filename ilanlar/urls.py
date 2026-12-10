@@ -17,6 +17,8 @@ urlpatterns = [
     path("kayit/tamam/", views.kayit_tamam, name="kayit_tamam"),
     path("kayit/dogrula/<uidb64>/<token>/", views.kayit_dogrula, name="kayit_dogrula"),
     path("kayit/dogrulama-tekrar/", views.dogrulama_tekrar, name="dogrulama_tekrar"),
+    path("sifre/unuttum/", views.sifre_unuttum, name="sifre_unuttum"),
+    path("sifre/sifirla/<uidb64>/<token>/", views.sifre_sifirla, name="sifre_sifirla"),
     path("cikis/", auth_views.LogoutView.as_view(), name="cikis"),
     # Panel
     path("panel/", views.panel, name="panel"),

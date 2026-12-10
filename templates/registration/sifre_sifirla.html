@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}Yeni şifre belirle{% endblock %}
+{% block icerik %}
+<div class="giris-kutu">
+  <h1>Yeni şifre belirle</h1>
+  <p><strong>{{ kisi.email }}</strong> hesabı için yeni şifrenizi yazın.</p>
+  <form method="post" novalidate>
+    {% csrf_token %}
+    {% include "panel/_form_alanlari.html" %}
+    <button class="dugme tam" type="submit">Şifremi değiştir</button>
+  </form>
+</div>
+{% endblock %}

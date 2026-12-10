@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Şifremi unuttum{% endblock %}
+{% block icerik %}
+<div class="giris-kutu">
+  <h1>Şifremi unuttum</h1>
+  <p class="soluk">Kayıt olduğunuz e-posta adresini yazın; yeni şifre belirlemeniz için bir bağlantı gönderelim.
+    Bu sayfa {{ KURUM_ADI }} dışından kayıt olan akademisyenler içindir. {{ KURUM_ADI }} personeli şifresini kurumun hesap sisteminden değiştirir.</p>
+  <form method="post" novalidate>
+    {% csrf_token %}
+    {% include "panel/_form_alanlari.html" %}
+    <button class="dugme tam" type="submit">Bağlantı gönder</button>
+  </form>
+</div>
+{% endblock %}

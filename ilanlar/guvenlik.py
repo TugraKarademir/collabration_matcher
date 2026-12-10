@@ -110,6 +110,13 @@ def dogrulama_tekrar_siniri_asildi_mi(request, eposta):
     return (ip and _sayi(olay, 60, ip=ip) >= 5) or _sayi(olay, 60, eposta=eposta.lower()) >= 3
 
 
+def sifre_siniri_asildi_mi(request, eposta):
+    """Şifre sıfırlama isteği: aynı IP'den saatte 5, aynı adrese saatte 3."""
+    ip = istemci_ip(request)
+    olay = [Olay.SIFRE_ISTEK]
+    return bool(ip and _sayi(olay, 60, ip=ip) >= 5) or _sayi(olay, 60, eposta=eposta.lower()) >= 3
+
+
 def giris_kilitli_mi(request, kullanici_adi):
     """Aynı hesaba 15 dakikada GIRIS_HATA_SINIRI hatalı şifre veya aynı IP'den 15 dakikada
     4 katı hatalı deneme varsa giriş geçici olarak engellenir."""
@@ -133,6 +140,16 @@ class DogrulamaTokenUretici(PasswordResetTokenGenerator):
 
 
 dogrulama_token = DogrulamaTokenUretici()
+
+
+class SifreTokenUretici(PasswordResetTokenGenerator):
+    """Şifre sıfırlama: Django'nun özeti şifreyi ve son girişi içerir; şifre değişince
+    ya da hesaba giriş yapılınca bağlantı geçersiz olur (tek kullanımlık)."""
+
+    key_salt = "ilanlar.guvenlik.SifreTokenUretici"
+
+
+sifre_token = SifreTokenUretici()
 
 
 def dogrulama_baglantisi(request, user):
@@ -195,6 +212,44 @@ def dogrulama_epostasi_gonder(request, user):
     ))
     send_mail(
         f"[{settings.SITE_ADI}] E-posta adresinizi doğrulayın",
+        metin,
+        settings.DEFAULT_FROM_EMAIL,
+        [user.email],
+        html_message=html,
+    )
+
+
+def sifre_sifirlama_epostasi_gonder(request, user):
+    saat = settings.PASSWORD_RESET_TIMEOUT // 3600
+    uid = urlsafe_base64_encode(force_bytes(user.pk))
+    baglanti = request.build_absolute_uri(reverse("sifre_sifirla", args=[uid, sifre_token.make_token(user)]))
+    ad = user.get_full_name()
+    metin = (
+        f"Sayın {ad},\n\n"
+        f"{settings.SITE_ADI} hesabınız için şifre sıfırlama istendi. Yeni şifre belirlemek için "
+        f"aşağıdaki bağlantıya tıklayın:\n\n{baglanti}\n\n"
+        f"Bağlantı {saat} saat geçerlidir ve yalnızca bir kez kullanılabilir.\n"
+        "Bu isteği siz yapmadıysanız bu e-postayı dikkate almayın; şifreniz değişmez."
+    )
+    html = _eposta_html("Şifre sıfırlama", (
+        f"<p {_P}>Sayın <strong>{escape(ad)}</strong>,</p>"
+        f"<p {_P}><strong>{escape(settings.SITE_ADI)}</strong> hesabınız için şifre sıfırlama istendi. "
+        "Yeni şifre belirlemek için aşağıdaki düğmeye tıklayın.</p>"
+        '<p style="margin:22px 0;text-align:center">'
+        f'<a href="{escape(baglanti)}" style="display:inline-block;background:#f0b429;color:#1f2933;'
+        'text-decoration:none;font-weight:700;font-size:15px;padding:12px 28px;border-radius:6px">'
+        "Yeni şifre belirle</a></p>"
+        f'<p style="margin:0 0 16px;padding:10px 12px;background:#f3f5f8;border-radius:6px;color:#3e4652;'
+        f'font-size:13px;line-height:1.5">Bağlantı <strong>{saat} saat</strong> geçerlidir ve '
+        "<strong>yalnızca bir kez</strong> kullanılabilir.</p>"
+        '<p style="margin:0 0 6px;color:#7b8794;font-size:12px">Düğme çalışmazsa bu adresi tarayıcınıza yapıştırın:</p>'
+        f'<p style="margin:0 0 16px;font-size:12px;word-break:break-all"><a href="{escape(baglanti)}" '
+        f'style="color:#0b4a8b">{escape(baglanti)}</a></p>'
+        '<p style="margin:0;color:#7b8794;font-size:12px;line-height:1.5">Bu isteği siz yapmadıysanız bu e-postayı '
+        "dikkate almayın; şifreniz değişmez.</p>"
+    ))
+    send_mail(
+        f"[{settings.SITE_ADI}] Şifre sıfırlama",
         metin,
         settings.DEFAULT_FROM_EMAIL,
         [user.email],

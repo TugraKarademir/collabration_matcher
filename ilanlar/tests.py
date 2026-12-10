@@ -673,6 +673,61 @@ class DisKayitTest(TestCase):
         self.assertContains(r, "mevcut seçeneklerden biri değil")
         self.assertFalse(User.objects.filter(email="mkaya@ankara.edu.tr").exists())
 
+    # ---- Şifremi unuttum ----
+    def sifre_yolu(self, govde):
+        return re.search(r"https?://[^/]+(/sifre/sifirla/[^\s]+/)", govde).group(1)
+
+    def dogrulanmis_hesap(self):
+        self.kayit_ol()
+        self.dogrula()
+        mail.outbox.clear()
+        return User.objects.get(email="mkaya@ankara.edu.tr")
+
+    def test_sifre_sifirlama_akisi(self):
+        self.dogrulanmis_hesap()
+        self.assertContains(self.client.get(reverse("giris")), reverse("sifre_unuttum"))
+        r = self.client.post(reverse("sifre_unuttum"), {"eposta": "MKaya@ankara.edu.tr"}, follow=True)
+        self.assertContains(r, "şifre sıfırlama bağlantısı gönderildi")
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].to, ["mkaya@ankara.edu.tr"])
+        self.assertIn("Yeni şifre belirle", mail.outbox[0].alternatives[0][0])
+        yol = self.sifre_yolu(mail.outbox[0].body)
+        self.assertContains(self.client.get(yol), "Yeni şifre belirle")
+        yeni = "BaskaGuclu!Sifre2027"
+        r = self.client.post(yol, {"new_password1": yeni, "new_password2": yeni})
+        self.assertRedirects(r, reverse("giris"))
+        self.assertTrue(User.objects.get(email="mkaya@ankara.edu.tr").check_password(yeni))
+        # Bağlantı tek kullanımlık
+        self.assertEqual(self.client.get(yol).status_code, 400)
+        r = self.client.post(reverse("giris"), {"username": "mkaya@ankara.edu.tr", "password": yeni})
+        self.assertEqual(r.status_code, 302)
+
+    def test_sifre_sifirlama_zayif_ve_eslesmeyen_sifre(self):
+        self.dogrulanmis_hesap()
+        self.client.post(reverse("sifre_unuttum"), {"eposta": "mkaya@ankara.edu.tr"})
+        yol = self.sifre_yolu(mail.outbox[0].body)
+        r = self.client.post(yol, {"new_password1": "123", "new_password2": "123"})
+        self.assertEqual(r.status_code, 200)
+        r = self.client.post(yol, {"new_password1": "BaskaGuclu!Sifre2027", "new_password2": "Farkli!Sifre2027"})
+        self.assertEqual(r.status_code, 200)
+        self.assertTrue(User.objects.get(email="mkaya@ankara.edu.tr").check_password(SIFRE))
+
+    def test_sifre_sifirlama_hesap_sizdirmaz_ve_kurum_ici_e_gitmez(self):
+        User.objects.create_user("ahoca", email="ahoca@sinop.edu.tr", password="x")  # kurum içi
+        self.kayit_ol()  # doğrulanmamış kurum dışı
+        mail.outbox.clear()
+        for eposta in ["yok@ankara.edu.tr", "ahoca@sinop.edu.tr", "mkaya@ankara.edu.tr"]:
+            r = self.client.post(reverse("sifre_unuttum"), {"eposta": eposta}, follow=True)
+            self.assertContains(r, "şifre sıfırlama bağlantısı gönderildi")
+        self.assertEqual(len(mail.outbox), 0)
+
+    def test_sifre_sifirlama_sahte_baglanti_ve_sinir(self):
+        self.dogrulanmis_hesap()
+        self.assertEqual(self.client.get(reverse("sifre_sifirla", args=["MQ", "sahte-token"])).status_code, 400)
+        for _ in range(5):
+            self.client.post(reverse("sifre_unuttum"), {"eposta": "mkaya@ankara.edu.tr"})
+        self.assertEqual(len(mail.outbox), 3)  # aynı adrese saatte en fazla 3
+
     def test_deneme_adresi_ayarla_kayit_olabilir(self):
         User.objects.create_user("deneme", email="deneme@sinop.edu.tr")  # aynı adresli LDAP hesabı
         veri = kayit_verisi(eposta="deneme@sinop.edu.tr")
