@@ -16,6 +16,8 @@
     </ul>
   </div>
 
+  <p class="kalici-uyari">⚠ Kayıt sonrasında unvan, ad, soyad, e-posta, telefon, üniversite, fakülte, bölüm ve program bilgileriniz DEĞİŞTİRİLEMEZ. Lütfen göndermeden önce kontrol edin.</p>
+
   {% if sinir_asildi %}
     <div class="mesaj mesaj-error">Bu bağlantıdan kısa sürede çok sayıda kayıt denemesi yapıldı. Lütfen bir saat sonra tekrar deneyin.</div>
   {% endif %}
@@ -49,6 +51,7 @@
         </div>
       {% endif %}
     {% endfor %}
+    <p class="kalici-uyari">⚠ Bilgileriniz kayıttan sonra değiştirilemez. Göndermeden önce tüm alanları kontrol edin.</p>
     <div class="form-dugmeler"><button class="dugme" type="submit">Kayıt ol</button></div>
   </form>
 </div>

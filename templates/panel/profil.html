@@ -25,7 +25,7 @@
       {% endif %}
     </dl>
     {% if profil.dis_katilimci %}
-      <p class="yardim">🔒 Bu bilgiler kayıt sırasında beyan ettiğiniz bilgilerdir; ilanlarınızda sabit olarak yer alır ve buradan değiştirilemez. Hatalıysa {{ KURUM_ADI }} ile iletişime geçin.</p>
+      <p class="yardim">🔒 Bu bilgiler kayıt sırasında beyan ettiğiniz bilgilerdir; ilanlarınızda sabit olarak yer alır ve buradan değiştirilemez. Bilgileriniz hatalıysa <a href="mailto:{{ DESTEK_EPOSTA }}?subject=Bilgi%20d%C3%BCzeltme%20talebi">{{ DESTEK_EPOSTA }}</a> adresine e-posta gönderin.</p>
     {% else %}
       <p class="yardim">🔒 Bu bilgiler kurumsal kullanıcı dizininden (LDAP) otomatik alınır ve buradan değiştirilemez. Hatalıysa Personel Daire Başkanlığı / Bilgi İşlem ile iletişime geçin.</p>
     {% endif %}

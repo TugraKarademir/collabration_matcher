@@ -18,7 +18,7 @@
       {% endif %}
     </dl>
     {% if user.profil.dis_katilimci %}
-      <small class="yardim">🔒 İlanda kayıt sırasında beyan ettiğiniz bilgiler kullanılır ve değiştirilemez. Hatalıysa {{ KURUM_ADI }} ile iletişime geçin.</small>
+      <small class="yardim">🔒 İlanda kayıt sırasında beyan ettiğiniz bilgiler kullanılır ve değiştirilemez. Bilgileriniz hatalıysa <a href="mailto:{{ DESTEK_EPOSTA }}?subject=Bilgi%20d%C3%BCzeltme%20talebi">{{ DESTEK_EPOSTA }}</a> adresine e-posta gönderin.</small>
     {% else %}
       <small class="yardim">🔒 İlanda kurumsal bilgileriniz (LDAP) kullanılır ve değiştirilemez.</small>
     {% endif %}

@@ -51,6 +51,8 @@ ONAM_SURUMU = int(env("ONAM_SURUMU", "1"))
 DIS_KAYIT_ACIK = env_bool("DIS_KAYIT_ACIK", True)
 # Yeni kayıt ve kurum dışı ilan yayını bildirimlerinin gideceği adres(ler), virgülle ayrılır
 DIS_KAYIT_BILDIRIM_EPOSTA = env_list("DIS_KAYIT_BILDIRIM_EPOSTA", "ardek@sinop.edu.tr")
+# Kurum dışı katılımcılar bilgileri hatalıysa bu adrese yazar (profil ve ilan formunda gösterilir)
+DESTEK_EPOSTA = env("DESTEK_EPOSTA", "ardek@sinop.edu.tr")
 # True: e-posta doğrulansa bile yönetici "Yayın yetkisi ver" demeden ilan yayınlanamaz
 DIS_KAYIT_YONETICI_ONAYI = env_bool("DIS_KAYIT_YONETICI_ONAYI", False)
 # Öğrenci e-posta alt alan adları (ör. ogr.xxx.edu.tr) kabul edilmez

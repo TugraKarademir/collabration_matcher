@@ -637,6 +637,7 @@ class DisKayitTest(TestCase):
         r = self.client.get(reverse("ilan_yeni"))
         self.assertNotContains(r, "LDAP")
         self.assertContains(r, "kayıt sırasında beyan ettiğiniz bilgiler")
+        self.assertContains(r, "mailto:ardek@sinop.edu.tr")
         self.assertContains(r, "Fen Fakültesi")
         r = self.client.get(reverse("profil"))
         self.assertNotContains(r, "LDAP")
@@ -685,6 +686,9 @@ class DisKayitTest(TestCase):
         self.assertContains(r1, "varsa yeni doğrulama")
         self.assertContains(r2, "varsa yeni doğrulama")
         self.assertEqual(len(mail.outbox), 1)
+
+    def test_kayit_formunda_degistirilemez_uyarisi(self):
+        self.assertContains(self.client.get(reverse("kayit")), 'class="kalici-uyari"', count=2)
 
     def test_unvan_listeden_secilir(self):
         r = self.client.post(reverse("kayit"), kayit_verisi(unvan="asd"))
