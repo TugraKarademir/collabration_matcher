@@ -22,6 +22,7 @@ from django.core.mail import send_mail
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.encoding import force_bytes
+from django.utils.html import escape
 from django.utils.http import urlsafe_base64_encode
 
 from .models import GuvenlikKaydi
@@ -46,8 +47,15 @@ def edu_tr_mi(eposta):
     return bool(kurum) and all(parca and parca.replace("-", "").isalnum() for parca in kurum.split("."))
 
 
+def test_adresi_mi(eposta):
+    """DIS_KAYIT_TEST_EPOSTALARI'ndaki deneme adresleri (kurum kuralları bunlara uygulanmaz)."""
+    return (eposta or "").lower().strip() in getattr(settings, "DIS_KAYIT_TEST_EPOSTALARI", [])
+
+
 def kendi_kurumumuz_mu(eposta):
     """Kendi kurumumuzun hocaları (sinop.edu.tr ve alt alan adları) kayıt olamaz; LDAP ile girer."""
+    if test_adresi_mi(eposta):
+        return False
     kurum = (settings.KURUM_EPOSTA_ALANI or "").lower().strip()
     if not kurum:
         return False
@@ -133,18 +141,64 @@ def dogrulama_baglantisi(request, user):
     return request.build_absolute_uri(yol)
 
 
+def _eposta_html(baslik, icerik_html):
+    """Tüm sistem e-postaları için ortak HTML çerçeve (başlık şeridi + içerik + alt not).
+    E-posta istemcileri harici CSS okumadığı için stiller satır içidir."""
+    return (
+        '<!doctype html><html lang="tr"><body style="margin:0;padding:24px;background:#f3f5f8;'
+        'font-family:Segoe UI,Arial,sans-serif">'
+        '<div style="max-width:620px;margin:0 auto;background:#ffffff;border-radius:8px;overflow:hidden;'
+        'border:1px solid #e5e9f0">'
+        '<div style="background:#0b4a8b;color:#ffffff;padding:18px 24px">'
+        f'<div style="font-size:17px;font-weight:700">{escape(settings.SITE_ADI)}</div>'
+        f'<div style="font-size:12px;opacity:.85">{escape(settings.KURUM_ADI)}</div></div>'
+        '<div style="padding:20px 24px 24px">'
+        f'<h2 style="margin:0 0 12px;font-size:18px;color:#1f2933">{escape(baslik)}</h2>'
+        f"{icerik_html}</div>"
+        '<div style="padding:12px 24px;background:#f8fafc;color:#7b8794;font-size:12px;border-top:1px solid #e5e9f0">'
+        "Bu e-posta sistem tarafından otomatik gönderilmiştir; lütfen yanıtlamayın.</div>"
+        "</div></body></html>"
+    )
+
+
+_P = 'style="margin:0 0 12px;color:#3e4652;font-size:14px;line-height:1.55"'
+
+
 def dogrulama_epostasi_gonder(request, user):
     saat = settings.PASSWORD_RESET_TIMEOUT // 3600
-    send_mail(
-        f"[{settings.SITE_ADI}] E-posta adresinizi doğrulayın",
-        f"Sayın {user.get_full_name()},\n\n"
+    baglanti = dogrulama_baglantisi(request, user)
+    ad = user.get_full_name()
+    metin = (
+        f"Sayın {ad},\n\n"
         f"{settings.KURUM_ADI} {settings.SITE_ADI} sistemine kaydınızı tamamlamak için "
-        f"aşağıdaki bağlantıya tıklayın:\n\n{dogrulama_baglantisi(request, user)}\n\n"
+        f"aşağıdaki bağlantıya tıklayın:\n\n{baglanti}\n\n"
         f"Bağlantı {saat} saat geçerlidir ve yalnızca bir kez kullanılabilir.\n"
         "Bu kaydı siz yapmadıysanız bu e-postayı dikkate almayın; doğrulanmayan kayıtlar "
-        "otomatik olarak silinir.",
+        "otomatik olarak silinir."
+    )
+    html = _eposta_html("E-posta adresinizi doğrulayın", (
+        f"<p {_P}>Sayın <strong>{escape(ad)}</strong>,</p>"
+        f"<p {_P}>{escape(settings.KURUM_ADI)} <strong>{escape(settings.SITE_ADI)}</strong> sistemine "
+        "kaydınızı tamamlamak için aşağıdaki düğmeye tıklayın.</p>"
+        '<p style="margin:22px 0;text-align:center">'
+        f'<a href="{escape(baglanti)}" style="display:inline-block;background:#f0b429;color:#1f2933;'
+        'text-decoration:none;font-weight:700;font-size:15px;padding:12px 28px;border-radius:6px">'
+        "E-postamı doğrula</a></p>"
+        f'<p style="margin:0 0 16px;padding:10px 12px;background:#f3f5f8;border-radius:6px;color:#3e4652;'
+        f'font-size:13px;line-height:1.5">Bağlantı <strong>{saat} saat</strong> geçerlidir ve '
+        "<strong>yalnızca bir kez</strong> kullanılabilir.</p>"
+        '<p style="margin:0 0 6px;color:#7b8794;font-size:12px">Düğme çalışmazsa bu adresi tarayıcınıza yapıştırın:</p>'
+        f'<p style="margin:0 0 16px;font-size:12px;word-break:break-all"><a href="{escape(baglanti)}" '
+        f'style="color:#0b4a8b">{escape(baglanti)}</a></p>'
+        '<p style="margin:0;color:#7b8794;font-size:12px;line-height:1.5">Bu kaydı siz yapmadıysanız bu e-postayı '
+        "dikkate almayın; doğrulanmayan kayıtlar otomatik olarak silinir.</p>"
+    ))
+    send_mail(
+        f"[{settings.SITE_ADI}] E-posta adresinizi doğrulayın",
+        metin,
         settings.DEFAULT_FROM_EMAIL,
         [user.email],
+        html_message=html,
     )
 
 
@@ -154,36 +208,75 @@ def _bildirim_alicilari():
     return [x for x in settings.DIS_KAYIT_BILDIRIM_EPOSTA if x]
 
 
-def _kisi_ozeti(user, request=None):
+def _kisi_bilgileri(user, request=None):
+    """Bildirimlerdeki kişi tablosu: (etiket, değer) satırları."""
     p = user.profil
     satirlar = [
-        f"Unvan / Ad Soyad : {p.unvan} {user.get_full_name()}",
-        f"E-posta         : {user.email}",
-        f"Telefon         : {p.telefon}",
-        f"Üniversite      : {p.universite}",
-        f"Fakülte         : {p.fakulte or '-'}",
-        f"Bölüm           : {p.bolum}",
-        f"Program         : {p.program}",
+        ("Unvan / Ad Soyad", f"{p.unvan} {user.get_full_name()}".strip()),
+        ("E-posta", user.email),
+        ("Telefon", p.telefon),
+        ("Üniversite", p.universite),
+        ("Fakülte", p.fakulte or "-"),
+        ("Bölüm", p.bolum),
+        ("Program", p.program),
     ]
     if request is not None:
-        satirlar.append(f"IP adresi       : {istemci_ip(request) or '-'}")
-        yonetim = request.build_absolute_uri(reverse("admin:auth_user_change", args=[user.pk]))
-        satirlar.append(f"\nHesabı incelemek / askıya almak için: {yonetim}")
-    return "\n".join(satirlar)
+        satirlar.append(("IP adresi", istemci_ip(request) or "-"))
+    return satirlar
+
+
+def _bildirim_gonder(konu, baslik, aciklama, bolumler, alicilar):
+    """ARDEK bildirimi: düz metin + HTML (biçimli) sürüm.
+    bolumler: [(bölüm başlığı, [(etiket, değer), ...]), ...]; değer (metin, url) ise bağlantı olur."""
+
+    def deger_metin(d):
+        return f"{d[0]}: {d[1]}" if isinstance(d, tuple) else str(d or "-")
+
+    def deger_html(d):
+        if isinstance(d, tuple):
+            return f'<a href="{escape(d[1])}" style="color:#0b4a8b">{escape(d[0])}</a>'
+        return escape(d or "-")
+
+    # Düz metin
+    genislik = max(len(e) for _, satirlar in bolumler for e, _ in satirlar)
+    metin = [baslik, "=" * len(baslik), "", aciklama, ""]
+    for bolum_basligi, satirlar in bolumler:
+        metin += [bolum_basligi, "-" * len(bolum_basligi)]
+        metin += [f"{e.ljust(genislik)} : {deger_metin(d)}" for e, d in satirlar]
+        metin.append("")
+    metin.append(f"{settings.KURUM_ADI} · {settings.SITE_ADI}")
+
+    # HTML (e-posta istemcileri için satır içi stil)
+    tablolar = ""
+    for bolum_basligi, satirlar in bolumler:
+        tr = "".join(
+            f'<tr><td style="padding:8px 12px;border-bottom:1px solid #e5e9f0;color:#5b6472;white-space:nowrap;'
+            f'vertical-align:top;width:150px">{escape(e)}</td>'
+            f'<td style="padding:8px 12px;border-bottom:1px solid #e5e9f0;color:#1f2933;font-weight:600">'
+            f"{deger_html(d)}</td></tr>"
+            for e, d in satirlar
+        )
+        tablolar += (
+            f'<h3 style="margin:24px 0 8px;font-size:15px;color:#0b4a8b">{escape(bolum_basligi)}</h3>'
+            f'<table role="presentation" style="width:100%;border-collapse:collapse;font-size:14px;'
+            f'border:1px solid #e5e9f0;border-radius:6px">{tr}</table>'
+        )
+    html = _eposta_html(baslik, f'<p style="margin:0;color:#3e4652;font-size:14px;line-height:1.5">'
+                                f"{escape(aciklama)}</p>{tablolar}")
+    send_mail(konu, "\n".join(metin), settings.DEFAULT_FROM_EMAIL, alicilar, fail_silently=True, html_message=html)
 
 
 def yeni_kayit_bildir(request, user):
     alicilar = _bildirim_alicilari()
     if not alicilar:
         return
-    send_mail(
+    _bildirim_gonder(
         f"[{settings.SITE_ADI}] Kurum dışından yeni akademisyen kaydı: {user.get_full_name()}",
-        "Sisteme kurum dışından yeni bir akademisyen kayıt oldu.\n"
-        "E-posta adresini doğruladıktan sonra ilan oluşturup yayınlayabilecektir.\n\n"
-        + _kisi_ozeti(user, request),
-        settings.DEFAULT_FROM_EMAIL,
+        "Kurum dışından yeni akademisyen kaydı",
+        "Sisteme kurum dışından yeni bir akademisyen kayıt oldu. "
+        "E-posta adresini doğruladıktan sonra ilan oluşturup yayınlayabilecektir.",
+        [("Kayıt bilgileri", _kisi_bilgileri(user, request))],
         alicilar,
-        fail_silently=True,
     )
 
 
@@ -193,11 +286,18 @@ def dis_ilan_yayin_bildir(request, ilan):
         return
     ilan_url = request.build_absolute_uri(ilan.get_absolute_url())
     yonetim = request.build_absolute_uri(reverse("admin:ilanlar_ilan_change", args=[ilan.pk]))
-    send_mail(
+    _bildirim_gonder(
         f"[{settings.SITE_ADI}] Kurum dışı katılımcı ilan yayınladı: {ilan.baslik}",
-        f"İlan: {ilan.baslik}\nTür: {ilan.get_tur_display()}\nİlan sayfası: {ilan_url}\n"
-        f"Moderasyon (yayından kaldırma): {yonetim}\n\nİlan sahibi:\n" + _kisi_ozeti(ilan.sahibi),
-        settings.DEFAULT_FROM_EMAIL,
+        "Kurum dışı katılımcı ilan yayınladı",
+        "Kurum dışından kayıtlı bir akademisyen yeni bir ilan yayınladı.",
+        [
+            ("İlan", [
+                ("Başlık", ilan.baslik),
+                ("Tür", ilan.get_tur_display()),
+                ("İlan sayfası", ("İlanı görüntüle", ilan_url)),
+                ("Moderasyon", ("Yönetim panelinde aç (yayından kaldırma)", yonetim)),
+            ]),
+            ("İlan sahibi", _kisi_bilgileri(ilan.sahibi)),
+        ],
         alicilar,
-        fail_silently=True,
     )

@@ -544,6 +544,14 @@ class DisKayitTest(TestCase):
         self.assertEqual(mail.outbox[0].to, ["mkaya@ankara.edu.tr"])
         self.assertEqual(mail.outbox[1].to, ["ardek@sinop.edu.tr"])
         self.assertIn("Ankara Üniversitesi", mail.outbox[1].body)
+        dogrulama_html, _ = mail.outbox[0].alternatives[0]  # doğrulama e-postası da biçimli
+        self.assertIn("E-postamı doğrula", dogrulama_html)
+        self.assertIn(dogrulama_yolu(mail.outbox[0].body), dogrulama_html)
+        html, tur = mail.outbox[1].alternatives[0]  # biçimli (HTML) sürüm
+        self.assertEqual(tur, "text/html")
+        self.assertIn("Ankara Üniversitesi", html)
+        self.assertNotIn("askıya", mail.outbox[1].body + html)  # yönetim bağlantısı yok
+        self.assertNotIn("/yonetim/", mail.outbox[1].body + html)
         # Doğrulamadan giriş yapılamaz; şifre doğruysa uyarı görünür
         r = self.client.post(reverse("giris"), {"username": "mkaya@ankara.edu.tr", "password": SIFRE})
         self.assertContains(r, "henüz doğrulanmadı")
@@ -659,6 +667,21 @@ class DisKayitTest(TestCase):
         self.assertContains(r1, "varsa yeni doğrulama")
         self.assertContains(r2, "varsa yeni doğrulama")
         self.assertEqual(len(mail.outbox), 1)
+
+    def test_unvan_listeden_secilir(self):
+        r = self.client.post(reverse("kayit"), kayit_verisi(unvan="asd"))
+        self.assertContains(r, "mevcut seçeneklerden biri değil")
+        self.assertFalse(User.objects.filter(email="mkaya@ankara.edu.tr").exists())
+
+    def test_deneme_adresi_ayarla_kayit_olabilir(self):
+        User.objects.create_user("deneme", email="deneme@sinop.edu.tr")  # aynı adresli LDAP hesabı
+        veri = kayit_verisi(eposta="deneme@sinop.edu.tr")
+        self.assertContains(self.client.post(reverse("kayit"), veri), "personeli bu formla kayıt olamaz")
+        with self.settings(DIS_KAYIT_TEST_EPOSTALARI=["deneme@sinop.edu.tr"]):
+            self.assertRedirects(self.client.post(reverse("kayit"), veri), reverse("kayit_tamam"))
+            self.assertTrue(User.objects.filter(username="deneme@sinop.edu.tr").exists())
+            # İkinci kez kayıt olunamaz
+            self.assertContains(self.client.post(reverse("kayit"), veri), "zaten bir kayıt var")
 
     @override_settings(DIS_KAYIT_ACIK=False)
     def test_kayit_kapatilabilir(self):

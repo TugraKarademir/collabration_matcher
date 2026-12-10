@@ -128,7 +128,10 @@ def _temiz(metin):
 class DisKayitFormu(forms.Form):
     """Kurum dışından akademisyen kaydı. Tüm kimlik ve kurum alanları zorunludur."""
 
-    unvan = forms.CharField(label="Unvan", max_length=60, help_text="Örn. Dr. Öğr. Üyesi, Doç. Dr., Prof. Dr.")
+    unvan = forms.ChoiceField(
+        label="Unvan", choices=[("", "— Seçin —")] + [(u, u) for u in UNVANLAR],
+        error_messages={"required": "Lütfen unvanınızı seçin."},
+    )
     ad = forms.CharField(label="Ad", max_length=60)
     soyad = forms.CharField(label="Soyad", max_length=60)
     eposta = forms.EmailField(
@@ -169,7 +172,9 @@ class DisKayitFormu(forms.Form):
         if guvenlik.ogrenci_adresi_mi(eposta):
             raise forms.ValidationError("Öğrenci e-posta adresleriyle kayıt olunamaz; akademik personel adresinizi kullanın.")
         User = get_user_model()
-        if User.objects.filter(email__iexact=eposta).exists() or User.objects.filter(username__iexact=eposta).exists():
+        # Deneme adresinde aynı e-postalı LDAP hesabı engel değildir; yalnızca önceki dış kayıt engeller.
+        ayni_eposta = User.objects.filter(email__iexact=eposta).exists() and not guvenlik.test_adresi_mi(eposta)
+        if ayni_eposta or User.objects.filter(username__iexact=eposta).exists():
             raise forms.ValidationError(
                 "Bu e-posta adresiyle zaten bir kayıt var. Giriş yapmayı deneyin veya doğrulama e-postasını yeniden isteyin."
             )

@@ -56,6 +56,9 @@ DIS_KAYIT_YONETICI_ONAYI = env_bool("DIS_KAYIT_YONETICI_ONAYI", False)
 # Öğrenci e-posta alt alan adları (ör. ogr.xxx.edu.tr) kabul edilmez
 DIS_KAYIT_YASAK_ALT_ALANLAR = env_list("DIS_KAYIT_YASAK_ALT_ALANLAR", "ogr,ogrenci,student,stu")
 DIS_KAYIT_IP_SAATLIK_SINIR = int(env("DIS_KAYIT_IP_SAATLIK_SINIR", "5"))
+# Deneme için: bu adresler kurum içi olsa da dış kayıt formuyla kayıt olabilir (virgülle ayrılır; boş = kapalı).
+# Aynı adresli LDAP hesabı olsa bile engellenmez. Denemeler bitince boşaltın.
+DIS_KAYIT_TEST_EPOSTALARI = [x.lower() for x in env_list("DIS_KAYIT_TEST_EPOSTALARI", "")]
 # Doğrulanmayan kayıtlar bu kadar gün sonra silinir (ilanlari_sonlandir komutu)
 DIS_KAYIT_DOGRULANMAYAN_SIL_GUN = int(env("DIS_KAYIT_DOGRULANMAYAN_SIL_GUN", "7"))
 # Doğrulama bağlantısının geçerlilik süresi (saniye)
