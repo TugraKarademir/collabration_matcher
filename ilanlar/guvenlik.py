@@ -122,8 +122,16 @@ def giris_kilitli_mi(request, kullanici_adi):
     4 katı hatalı deneme varsa giriş geçici olarak engellenir."""
     sinir = settings.GIRIS_HATA_SINIRI
     ip = istemci_ip(request)
-    if kullanici_adi and _sayi([Olay.GIRIS_HATA], 15, eposta=kullanici_adi.lower()) >= sinir:
-        return True
+    if kullanici_adi:
+        hatalar = GuvenlikKaydi.objects.filter(
+            olay=Olay.GIRIS_HATA, eposta=kullanici_adi.lower(), tarih__gte=timezone.now() - timedelta(minutes=15))
+        # Şifre sıfırlandıysa (e-posta sahipliği kanıtlandı) önceki hatalı denemeler sayılmaz
+        son_sifirlama = GuvenlikKaydi.objects.filter(
+            olay=Olay.SIFRE_SIFIRLANDI, eposta=kullanici_adi.lower()).order_by("-tarih").values_list("tarih", flat=True).first()
+        if son_sifirlama:
+            hatalar = hatalar.filter(tarih__gt=son_sifirlama)
+        if hatalar.count() >= sinir:
+            return True
     return bool(ip) and _sayi([Olay.GIRIS_HATA], 15, ip=ip) >= sinir * 4
 
 
@@ -318,7 +326,13 @@ def _bildirim_gonder(konu, baslik, aciklama, bolumler, alicilar):
         )
     html = _eposta_html(baslik, f'<p style="margin:0;color:#3e4652;font-size:14px;line-height:1.5">'
                                 f"{escape(aciklama)}</p>{tablolar}")
-    send_mail(konu, "\n".join(metin), settings.DEFAULT_FROM_EMAIL, alicilar, fail_silently=True, html_message=html)
+    # Konu kullanıcı metni (ilan başlığı, ad) içerir: satır sonu başlık hatasına (BadHeaderError) yol açıp
+    # bildirimi düşürmesin diye tek satıra indirilir.
+    konu = " ".join(konu.split())
+    try:
+        send_mail(konu, "\n".join(metin), settings.DEFAULT_FROM_EMAIL, alicilar, fail_silently=True, html_message=html)
+    except Exception:  # bildirim hatası kullanıcının işlemini (kayıt / yayın) bozmasın
+        log.exception("ARDEK bildirimi gönderilemedi: %s", konu)
 
 
 def yeni_kayit_bildir(request, user):
@@ -335,20 +349,31 @@ def yeni_kayit_bildir(request, user):
     )
 
 
-def dis_ilan_yayin_bildir(request, ilan):
+def dis_ilan_yayin_bildir(request, ilan, degisen_alanlar=None):
+    """Kurum dışı katılımcı ilan yayınladığında; degisen_alanlar verilirse yayındaki ilanı düzenlediğinde."""
     alicilar = _bildirim_alicilari()
     if not alicilar:
         return
     ilan_url = request.build_absolute_uri(ilan.get_absolute_url())
     yonetim = request.build_absolute_uri(reverse("admin:ilanlar_ilan_change", args=[ilan.pk]))
+    if degisen_alanlar is None:
+        konu, baslik = "Kurum dışı katılımcı ilan yayınladı", "Kurum dışı katılımcı ilan yayınladı"
+        aciklama = "Kurum dışından kayıtlı bir akademisyen yeni bir ilan yayınladı."
+        ek = []
+    else:
+        konu, baslik = "Kurum dışı katılımcı yayındaki ilanını düzenledi", "Yayındaki ilan düzenlendi"
+        aciklama = ("Kurum dışından kayıtlı bir akademisyen yayındaki ilanını düzenledi. "
+                    "Güncel içeriği ilan sayfasından kontrol edebilirsiniz.")
+        ek = [("Değişen alanlar", ", ".join(degisen_alanlar) or "-")]
     _bildirim_gonder(
-        f"[{settings.SITE_ADI}] Kurum dışı katılımcı ilan yayınladı: {ilan.baslik}",
-        "Kurum dışı katılımcı ilan yayınladı",
-        "Kurum dışından kayıtlı bir akademisyen yeni bir ilan yayınladı.",
+        f"[{settings.SITE_ADI}] {konu}: {ilan.baslik}",
+        baslik,
+        aciklama,
         [
             ("İlan", [
                 ("Başlık", ilan.baslik),
                 ("Tür", ilan.get_tur_display()),
+                *ek,
                 ("İlan sayfası", ("İlanı görüntüle", ilan_url)),
                 ("Moderasyon", ("Yönetim panelinde aç (yayından kaldırma)", yonetim)),
             ]),

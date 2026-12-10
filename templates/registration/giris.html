@@ -39,8 +39,8 @@
 
   {# ===== Kurumun dolduracağı alan: giriş bilgilendirmesi ve bağlantılar ===== #}
   <div class="giris-bilgi">
-    <p>Şifrenizi unuttuysanız veya giriş yapamıyorsanız Bilgi İşlem Daire Başkanlığı ile iletişime geçin.</p>
-    <p><!-- Şifre sıfırlama / yardım bağlantıları buraya eklenecek --></p>
+    <p><strong>{{ KURUM_ADI }} personeli:</strong> Kurumsal şifrenizi unuttuysanız veya giriş yapamıyorsanız Bilgi İşlem Daire Başkanlığı ile iletişime geçin.</p>
+    {% if DIS_KAYIT_ACIK %}<p><strong>Kurum dışından kayıt olanlar:</strong> Şifrenizi unuttuysanız <a href="{% url 'sifre_unuttum' %}">Şifremi unuttum</a> sayfasından e-posta adresinize sıfırlama bağlantısı isteyin.</p>{% endif %}
   </div>
 </div>
 {% endblock %}

@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}E-postanızı kontrol edin{% endblock %}
+{% block icerik %}
+<div class="giris-kutu">
+  <h1>E-postanızı kontrol edin</h1>
+  <div class="mesaj mesaj-info">Bu adresle kayıtlı bir hesap varsa <strong>{{ eposta }}</strong> adresine şifre sıfırlama bağlantısı gönderildi.</div>
+  <p>Gelen kutunuzu (ve gereksiz/spam klasörünü) kontrol edin. Bağlantıya tıklayıp yeni şifrenizi belirledikten sonra
+    <strong>yeni şifrenizle</strong> giriş yapın. Tarayıcınız eski şifreyi otomatik dolduruyorsa şifre alanını silip yeniden yazın.</p>
+  <p class="soluk">Birkaç dakika içinde e-posta gelmezse adresinizi kontrol edip yeniden isteyebilirsiniz.</p>
+  <a class="dugme tam" href="{% url 'giris' %}">Giriş sayfasına dön</a>
+</div>
+{% endblock %}

@@ -132,7 +132,7 @@ h2 { font-size: 1.2rem; margin: 28px 0 12px; }
 
 /* Formlar */
 .form-kutu, .giris-kutu { max-width: 760px; margin: 0 auto; }
-.giris-kutu { max-width: 420px; }
+.giris-kutu { max-width: 520px; }
 .form-kutu h1, .giris-kutu h1 { margin-top: 0; font-size: 1.5rem; }
 .alan { margin-bottom: 16px; display: flex; flex-direction: column; gap: 4px; }
 .alan label { font-weight: 600; font-size: .93rem; }

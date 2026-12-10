@@ -23,6 +23,7 @@ from .forms import (
     DisKayitFormu, DisProfilForm, DogrulamaTekrarFormu, IlanForm, KapatForm, OnamFormu, ProfilForm,
     SifreUnuttumFormu,
 )
+from . import giris_siniri
 from .giris_siniri import SinirliGirisFormu
 from .models import GuvenlikKaydi, Ilan, Profil
 
@@ -268,9 +269,8 @@ def sifre_unuttum(request):
                         guvenlik.sifre_sifirlama_epostasi_gonder(request, user)
                     except Exception:
                         guvenlik.log.exception("Şifre sıfırlama e-postası gönderilemedi: %s", eposta)
-            # Hesabın varlığı sızdırılmaz: her durumda aynı mesaj
-            messages.info(request, "Bu adresle kayıtlı bir hesap varsa şifre sıfırlama bağlantısı gönderildi.")
-            return redirect("giris")
+            # Hesabın varlığı sızdırılmaz: her durumda aynı sayfa
+            return render(request, "registration/sifre_gonderildi.html", {"eposta": eposta})
     else:
         form = SifreUnuttumFormu()
     return render(request, "registration/sifre_unuttum.html", {"form": form})
@@ -290,6 +290,7 @@ def sifre_sifirla(request, uidb64, token):
     if request.method == "POST" and form.is_valid():
         form.save()  # şifre değişince bağlantı geçersiz olur
         guvenlik.kaydet(request, Olay.SIFRE_SIFIRLANDI, user.email, user)
+        giris_siniri.basarili_giris(request, user.get_username())  # hesap kilidi kalkar
         messages.success(request, "Şifreniz değiştirildi. Yeni şifrenizle giriş yapabilirsiniz.")
         return redirect("giris")
     return render(request, "registration/sifre_sifirla.html", {"form": form, "kisi": user})
@@ -410,6 +411,11 @@ def ilan_duzenle(request, pk):
                     messages.success(request, "İlanınız yayınlandı.")
             else:
                 ilan.save()
+                if dis and ilan.durum == Ilan.Durum.YAYINDA and form.changed_data:
+                    degisen = [str(form.fields[a].label) for a in form.changed_data if a in form.fields]
+                    guvenlik.kaydet(request, Olay.DUZENLEME, request.user.email, request.user,
+                                    f"{ilan.baslik} — {', '.join(degisen)}"[:300])
+                    guvenlik.dis_ilan_yayin_bildir(request, ilan, degisen_alanlar=degisen)
                 messages.success(request, "Değişiklikler kaydedildi.")
             return redirect("panel")
     else:

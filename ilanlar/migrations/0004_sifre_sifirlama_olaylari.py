@@ -13,6 +13,6 @@ class Migration(migrations.Migration):
         migrations.AlterField(
             model_name='guvenlikkaydi',
             name='olay',
-            field=models.CharField(choices=[('kayit', 'Kurum dışı kayıt'), ('kayit_reddi', 'Kayıt reddedildi'), ('dogrulama', 'E-posta doğrulandı'), ('dogrulama_hata', 'Geçersiz doğrulama bağlantısı'), ('dogrulama_tekrar', 'Doğrulama e-postası yeniden istendi'), ('sifre_istek', 'Şifre sıfırlama istendi'), ('sifre_sifirlandi', 'Şifre sıfırlandı'), ('sifre_hata', 'Geçersiz şifre sıfırlama bağlantısı'), ('giris', 'Başarılı giriş'), ('giris_hata', 'Başarısız giriş'), ('yayin', 'İlan yayınlandı (kurum dışı)')], db_index=True, max_length=30),
+            field=models.CharField(choices=[('kayit', 'Kurum dışı kayıt'), ('kayit_reddi', 'Kayıt reddedildi'), ('dogrulama', 'E-posta doğrulandı'), ('dogrulama_hata', 'Geçersiz doğrulama bağlantısı'), ('dogrulama_tekrar', 'Doğrulama e-postası yeniden istendi'), ('sifre_istek', 'Şifre sıfırlama istendi'), ('sifre_sifirlandi', 'Şifre sıfırlandı'), ('sifre_hata', 'Geçersiz şifre sıfırlama bağlantısı'), ('giris', 'Başarılı giriş'), ('giris_hata', 'Başarısız giriş'), ('yayin', 'İlan yayınlandı (kurum dışı)'), ('duzenleme', 'Yayındaki ilan düzenlendi (kurum dışı)')], db_index=True, max_length=30),
         ),
     ]

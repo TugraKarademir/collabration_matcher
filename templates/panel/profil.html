@@ -11,14 +11,17 @@
 
   <div class="kilitli">
     <dl class="ozellik">
-      <dt>Ad Soyad</dt><dd>{{ user.get_full_name|default:user.username }}</dd>
-      <dt>Kurumsal e-posta</dt><dd>{{ user.email|default:"—" }}</dd>
       {% if profil.dis_katilimci %}
+        <dt>Unvan / Ad Soyad</dt><dd>{{ profil.tam_ad }}</dd>
+        <dt>E-posta</dt><dd>{{ user.email }}</dd>
         <dt>Telefon</dt><dd>{{ profil.telefon }}</dd>
         <dt>Üniversite</dt><dd>{{ profil.universite }}</dd>
         {% if profil.fakulte %}<dt>Fakülte</dt><dd>{{ profil.fakulte }}</dd>{% endif %}
         <dt>Bölüm</dt><dd>{{ profil.bolum }}</dd>
         <dt>Program</dt><dd>{{ profil.program }}</dd>
+      {% else %}
+        <dt>Ad Soyad</dt><dd>{{ user.get_full_name|default:user.username }}</dd>
+        <dt>Kurumsal e-posta</dt><dd>{{ user.email|default:"—" }}</dd>
       {% endif %}
     </dl>
     {% if profil.dis_katilimci %}

@@ -292,6 +292,7 @@ class GuvenlikKaydi(models.Model):
         GIRIS = "giris", "Başarılı giriş"
         GIRIS_HATA = "giris_hata", "Başarısız giriş"
         YAYIN = "yayin", "İlan yayınlandı (kurum dışı)"
+        DUZENLEME = "duzenleme", "Yayındaki ilan düzenlendi (kurum dışı)"
 
     olay = models.CharField(max_length=30, choices=Olay.choices, db_index=True)
     tarih = models.DateTimeField(auto_now_add=True, db_index=True)

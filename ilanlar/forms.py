@@ -45,6 +45,9 @@ class IlanForm(forms.ModelForm):
             for alan in ("iletisim_telefon", "telefon_goster"):
                 self.fields.pop(alan)
 
+    def clean_baslik(self):
+        return _temiz(self.cleaned_data["baslik"])  # tek satır
+
     def clean(self):
         data = super().clean()
         if data.get("telefon_goster") and not data.get("iletisim_telefon"):

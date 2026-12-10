@@ -250,7 +250,8 @@ STATICFILES_DIRS = [BASE_DIR / "static"]
 STATIC_ROOT = BASE_DIR / "staticfiles"
 
 # --- E-posta ---
-EMAIL_BACKEND = (
+# EMAIL_BACKEND .env ile zorlanabilir (örn. yerelde DEBUG açıkken gerçek gönderim denemek için)
+EMAIL_BACKEND = env("EMAIL_BACKEND", "") or (
     "django.core.mail.backends.console.EmailBackend"
     if DEBUG or not env("EMAIL_HOST_USER")
     else "django.core.mail.backends.smtp.EmailBackend"
@@ -260,6 +261,7 @@ EMAIL_PORT = int(env("EMAIL_PORT", "587"))
 EMAIL_HOST_USER = env("EMAIL_HOST_USER", "")
 EMAIL_HOST_PASSWORD = env("EMAIL_HOST_PASSWORD", "")
 EMAIL_USE_TLS = env_bool("EMAIL_USE_TLS", True)
+EMAIL_TIMEOUT = int(env("EMAIL_TIMEOUT", "15"))  # SMTP takılırsa istek sonsuza dek beklemesin
 DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", "uzmanbul@localhost")
 
 # --- Üretim güvenliği ---

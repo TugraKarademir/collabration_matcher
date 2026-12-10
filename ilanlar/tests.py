@@ -617,13 +617,31 @@ class DisKayitTest(TestCase):
         u = self._dogrulanmis_hoca()
         self.client.post(reverse("profil"), {
             "universite": "Başka Üniversite", "bolum": "X", "program": "Y", "telefon": "0555 555 55 55",
-            "first_name": "Sahte", "uzmanlik_alanlari": "istatistik",
+            "first_name": "Sahte", "last_name": "Sahte", "email": "sahte@ankara.edu.tr", "fakulte": "Sahte Fakülte",
+            "unvan": "Prof. Dr.", "uzmanlik_alanlari": "istatistik",
         })
         p = Profil.objects.get(kullanici=u)
         self.assertEqual((p.universite, p.bolum, p.program, p.telefon),
                          ("Ankara Üniversitesi", "İstatistik", "Uygulamalı İstatistik", "0532 123 45 67"))
+        self.assertEqual((p.fakulte, p.unvan), ("Fen Fakültesi", "Doç. Dr."))
         self.assertEqual(p.uzmanlik_alanlari, "istatistik")
-        self.assertEqual(User.objects.get(pk=u.pk).first_name, "Mehmet")
+        k = User.objects.get(pk=u.pk)
+        self.assertEqual((k.first_name, k.last_name, k.email), ("Mehmet", "Kaya", "mkaya@ankara.edu.tr"))
+        # Formda bu alanlar hiç yok
+        r = self.client.get(reverse("profil"))
+        for alan in ["first_name", "last_name", "email", "fakulte", "unvan", "universite", "bolum", "program", "telefon"]:
+            self.assertNotContains(r, f'name="{alan}"')
+
+    def test_ilan_formunda_ldap_yerine_beyan_notu(self):
+        self._dogrulanmis_hoca()
+        r = self.client.get(reverse("ilan_yeni"))
+        self.assertNotContains(r, "LDAP")
+        self.assertContains(r, "kayıt sırasında beyan ettiğiniz bilgiler")
+        self.assertContains(r, "Fen Fakültesi")
+        r = self.client.get(reverse("profil"))
+        self.assertNotContains(r, "LDAP")
+        self.assertContains(r, "Doç. Dr. Mehmet Kaya")
+        self.assertContains(r, "Fen Fakültesi")
 
     @override_settings(DIS_KAYIT_YONETICI_ONAYI=True)
     def test_yonetici_onayi_acikken_yayin_engellenir(self):
@@ -720,6 +738,46 @@ class DisKayitTest(TestCase):
             r = self.client.post(reverse("sifre_unuttum"), {"eposta": eposta}, follow=True)
             self.assertContains(r, "şifre sıfırlama bağlantısı gönderildi")
         self.assertEqual(len(mail.outbox), 0)
+
+    def test_sifre_sifirlama_giris_kilidini_kaldirir(self):
+        self.dogrulanmis_hesap()
+        for _ in range(6):
+            self.client.post(reverse("giris"), {"username": "mkaya@ankara.edu.tr", "password": "yanlis-sifre"})
+        r = self.client.post(reverse("giris"), {"username": "mkaya@ankara.edu.tr", "password": SIFRE})
+        self.assertContains(r, "hatalı giriş denemesi")  # kilitli
+        self.client.post(reverse("sifre_unuttum"), {"eposta": "mkaya@ankara.edu.tr"})
+        yol = self.sifre_yolu(mail.outbox[0].body)
+        yeni = "BaskaGuclu!Sifre2027"
+        self.client.post(yol, {"new_password1": yeni, "new_password2": yeni})
+        r = self.client.post(reverse("giris"), {"username": "mkaya@ankara.edu.tr", "password": yeni})
+        self.assertEqual(r.status_code, 302)
+
+    def test_yayindaki_ilan_duzenlenince_ardek_bilgilendirilir(self):
+        u = self._dogrulanmis_hoca()
+        veri = dict(baslik="Ortak proje", tur="proje", ozet="Açıklama", aranan_uzmanlik="Biyoistatistik",
+                    uzman_ozellikleri="R", beklenen_katki="Analiz", aranan_kisi_sayisi=1,
+                    calisma_yontemi="fark_etmez", yayinla="1")
+        self.client.post(reverse("ilan_yeni"), veri)
+        ilan = Ilan.objects.get(sahibi=u)
+        mail.outbox.clear()
+        veri.pop("yayinla")
+        self.client.post(reverse("ilan_duzenle", args=[ilan.pk]), dict(veri, ozet="Yeni açıklama"))
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertIn("düzenledi", mail.outbox[0].subject)
+        self.assertIn("Değişen alanlar", mail.outbox[0].body)
+        # Değişiklik yoksa bildirim yok
+        self.client.post(reverse("ilan_duzenle", args=[ilan.pk]), dict(veri, ozet="Yeni açıklama"))
+        self.assertEqual(len(mail.outbox), 1)
+
+    def test_baslikta_satir_sonu_bildirimi_dusurmez(self):
+        u = self._dogrulanmis_hoca()
+        veri = dict(baslik="Ortak\nBcc: x@evil.com", tur="proje", ozet="A", aranan_uzmanlik="B",
+                    uzman_ozellikleri="R", beklenen_katki="C", aranan_kisi_sayisi=1,
+                    calisma_yontemi="fark_etmez", yayinla="1")
+        self.assertEqual(self.client.post(reverse("ilan_yeni"), veri).status_code, 302)
+        self.assertEqual(Ilan.objects.get(sahibi=u).baslik, "Ortak Bcc: x@evil.com")
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertNotIn("\n", mail.outbox[0].subject)
 
     def test_sifre_sifirlama_sahte_baglanti_ve_sinir(self):
         self.dogrulanmis_hesap()

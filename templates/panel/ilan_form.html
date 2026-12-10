@@ -9,8 +9,19 @@
     <dl class="ozellik">
       <dt>İlan sahibi</dt><dd>{{ user.profil.tam_ad }}</dd>
       <dt>İletişim e-postası</dt><dd>{{ user.email }}</dd>
+      {% if user.profil.dis_katilimci %}
+        <dt>Telefon</dt><dd>{{ user.profil.telefon }}</dd>
+        <dt>Üniversite</dt><dd>{{ user.profil.universite }}</dd>
+        {% if user.profil.fakulte %}<dt>Fakülte</dt><dd>{{ user.profil.fakulte }}</dd>{% endif %}
+        <dt>Bölüm</dt><dd>{{ user.profil.bolum }}</dd>
+        <dt>Program</dt><dd>{{ user.profil.program }}</dd>
+      {% endif %}
     </dl>
-    <small class="yardim">🔒 İlanda kurumsal bilgileriniz (LDAP) kullanılır ve değiştirilemez.</small>
+    {% if user.profil.dis_katilimci %}
+      <small class="yardim">🔒 İlanda kayıt sırasında beyan ettiğiniz bilgiler kullanılır ve değiştirilemez. Hatalıysa {{ KURUM_ADI }} ile iletişime geçin.</small>
+    {% else %}
+      <small class="yardim">🔒 İlanda kurumsal bilgileriniz (LDAP) kullanılır ve değiştirilemez.</small>
+    {% endif %}
   </div>
   {% if form.non_field_errors %}<div class="mesaj mesaj-error">{{ form.non_field_errors }}</div>{% endif %}
   <form method="post" novalidate>
